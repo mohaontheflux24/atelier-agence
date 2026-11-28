@@ -180,6 +180,7 @@ model Project {
   invoices     Invoice[]
   subscriptions Subscription[]
   expenses     Expense[]
+  submissions  FormSubmission[]
 }
 
 model ProjectOption {
@@ -466,4 +467,19 @@ model Expense {
   notes     String   @default("")
   createdAt DateTime @default(now())
   project   Project? @relation(fields: [projectId], references: [id], onDelete: SetNull)
+}
+
+/// Messages envoyés par les visiteurs depuis les formulaires des sites publiés
+model FormSubmission {
+  id        String   @id @default(cuid())
+  projectId String
+  type      String   @default("contact") // contact | devis | reservation
+  page      String   @default("")
+  data      Json
+  read      Boolean  @default(false)
+  ip        String   @default("")
+  createdAt DateTime @default(now())
+  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([projectId, createdAt])
 }

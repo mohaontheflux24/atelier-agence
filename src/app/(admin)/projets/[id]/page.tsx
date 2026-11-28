@@ -109,7 +109,7 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
               <ul className="divide-y divide-line-2">
                 {p.tasks.map((t) => (
                   <li key={t.id} className="group flex items-center gap-3 px-5 py-2.5">
-                    <ActionButton variant="ghost" size="icon" className={cn("h-5 w-5 rounded-[6px] border", t.done ? "border-accent bg-accent text-white hover:bg-accent" : "border-[#cfcec9]")} action={toggleTask.bind(null, t.id)} title={t.done ? "Marquer à faire" : "Marquer comme fait"}>{t.done && <Check className="h-3 w-3" strokeWidth={3} />}</ActionButton>
+                    <ActionButton variant="ghost" size="icon" className={cn("!h-5 !w-5 !rounded-[6px] border", t.done ? "border-accent bg-accent text-white hover:bg-accent" : "border-[#cfcec9]")} action={toggleTask.bind(null, t.id)} title={t.done ? "Marquer à faire" : "Marquer comme fait"}>{t.done && <Check className="h-3 w-3" strokeWidth={3} />}</ActionButton>
                     <span className={cn("flex-1 text-[13.5px]", t.done && "text-mute line-through")}>{t.title}</span>
                     <ActionButton variant="ghost" size="icon" className="opacity-0 group-hover:opacity-100" action={deleteTask.bind(null, t.id)} title="Supprimer"><X className="h-3.5 w-3.5" /></ActionButton>
                   </li>
@@ -174,6 +174,7 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
             options={(await db.option.findMany({ where: { OR: [{ active: true }, { id: { in: p.options.map((o) => o.optionId ?? "") } }] }, orderBy: { sortOrder: "asc" } })).map(optionDTO)}
             vatRate={settings.vatRate}
             defaultExtraPrice={settings.extraRevisionPrice}
+            customLines={p.options.filter((o) => !o.optionId).map((o) => ({ name: o.name, unitPrice: o.unitPrice, quantity: o.quantity, billing: o.billing }))}
             billableRevisions={p.revisions.filter((r) => r.billable && r.status !== "REFUSED" && r.price > 0).map((r) => ({ title: r.title, price: r.price }))}
             initial={{
               packId: p.packId, customPackPrice: p.customPackPrice,
@@ -215,6 +216,7 @@ function QuotaBar({ used, included, over }: { used: number; included: number; ov
 }
 
 type FullProject = NonNullable<Awaited<ReturnType<typeof loadType>>>;
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- utilisé uniquement pour inférer le type
 async function loadType(id: string) {
   return db.project.findUnique({ where: { id }, include: { client: true, pack: true, options: true, revisions: true, tasks: true, quotes: true, intakeForms: true, assets: true, site: { select: { id: true, updatedAt: true } }, previewLinks: true, activities: true, deployments: true, payments: true } });
 }

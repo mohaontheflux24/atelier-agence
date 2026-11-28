@@ -1,4 +1,5 @@
 import "server-only";
+
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage, type PDFImage } from "pdf-lib";
 import { eurosPlain } from "../money";
 import type { PriceLine, Totals } from "../pricing";
@@ -125,7 +126,8 @@ export async function renderQuotePdf(q: QuotePdfInput): Promise<Uint8Array> {
     text(eurosPlain(l.unitPrice) + suffix, cols.unit, y, { right: true });
     text(eurosPlain(q.totals.lineTotals[i] ?? l.unitPrice * l.quantity) + suffix, cols.total - 8, y, { right: true, f: bold });
     y -= h;
-    page.drawLine({ start: { x: M, y: y + 6 }, end: { x: W - M, y: y + 6 }, thickness: 0.5, color: LINE });
+    page.drawLine({ start: { x: M, y: y + 4 }, end: { x: W - M, y: y + 4 }, thickness: 0.5, color: LINE });
+    y -= 10;
   });
 
   // Totaux
@@ -140,6 +142,7 @@ export async function renderQuotePdf(q: QuotePdfInput): Promise<Uint8Array> {
   row("Sous-total HT", eurosPlain(q.totals.oneTimeSubtotal));
   if (q.totals.discount) row("Remise", "- " + eurosPlain(q.totals.discount));
   if (q.vatRate > 0) { row("Total HT", eurosPlain(q.totals.oneTimeTotal)); row(`TVA ${(q.vatRate / 100).toLocaleString("fr-FR")} %`, eurosPlain(q.totals.vat)); }
+  y -= 8;
   page.drawRectangle({ x: lx - 10, y: y - 6, width: tx - lx + 18, height: 24, color: ACCENT });
   text(q.vatRate > 0 ? "Total TTC" : "Total", lx, y + 2, { f: bold, size: 11, color: rgb(1, 1, 1) });
   text(eurosPlain(q.totals.oneTimeTotalTTC), tx, y + 2, { f: bold, size: 11, right: true, color: rgb(1, 1, 1) });
@@ -166,7 +169,7 @@ export async function renderQuotePdf(q: QuotePdfInput): Promise<Uint8Array> {
     for (const l of lines) { text(l, M, y, { size: 8.5 }); y -= 11; }
   }
   if (q.kind === "DEVIS") {
-    newPageIfNeeded(70);
+    newPageIfNeeded(76);
     y -= 14;
     text("Bon pour accord — date et signature du client :", M, y, { size: 9, f: bold });
     page.drawRectangle({ x: M, y: y - 56, width: 220, height: 46, borderColor: LINE, borderWidth: 1 });

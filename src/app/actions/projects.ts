@@ -144,7 +144,7 @@ export async function updatePricing(id: string, form: FormData) {
     const opts = await db.option.findMany({ where: { id: { in: data.options.map((o) => o.optionId) } } });
     const existing = await db.projectOption.findMany({ where: { projectId: id } });
     await db.$transaction([
-      db.projectOption.deleteMany({ where: { projectId: id } }),
+      db.projectOption.deleteMany({ where: { projectId: id, optionId: { not: null } } }), // les lignes libres (ex : NFC) sont conservées
       db.project.update({
         where: { id },
         data: {

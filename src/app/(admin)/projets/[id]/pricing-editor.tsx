@@ -12,9 +12,10 @@ import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/feedback";
 import { updatePricing } from "@/app/actions/projects";
 
-export function PricingEditor({ projectId, packs, options, initial, vatRate, billableRevisions, defaultExtraPrice }: {
+export function PricingEditor({ projectId, packs, options, initial, vatRate, billableRevisions, defaultExtraPrice, customLines = [] }: {
   projectId: string; packs: PackDTO[]; options: OptionDTO[]; vatRate: number; defaultExtraPrice: number;
   billableRevisions: { title: string; price: number }[];
+  customLines?: { name: string; unitPrice: number; quantity: number; billing: string }[];
   initial: { packId: string | null; customPackPrice: number | null; sel: Selection; prices: Record<string, number>; discountType: "NONE" | "PERCENT" | "AMOUNT"; discountValue: number; revisionsIncludedOverride: number | null; extraRevisionPrice: number | null };
 }) {
   const router = useRouter();
@@ -37,7 +38,7 @@ export function PricingEditor({ projectId, packs, options, initial, vatRate, bil
     const ls = buildProjectLines({
       pack: pack ? { name: pack.name, price: pack.price, isCustom: pack.isCustom } : null,
       customPackPrice: parseEuros(custom) ?? 0,
-      options: Object.entries(sel).flatMap(([id, q]) => { const o = options.find((x) => x.id === id); return o ? [{ name: o.name, unitPrice: unit(id), quantity: q, billing: o.billing }] : []; }),
+      options: [...Object.entries(sel).flatMap(([id, q]) => { const o = options.find((x) => x.id === id); return o ? [{ name: o.name, unitPrice: unit(id), quantity: q, billing: o.billing }] : []; }), ...customLines],
       billableRevisions,
     });
     return ls.map((l, i) => ({ ...l, key: (keys[i] as string | null) ?? undefined }));
