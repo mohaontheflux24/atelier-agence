@@ -11,11 +11,14 @@
     "test": "vitest run",
     "db:push": "prisma db push",
     "db:seed": "tsx prisma/seed.ts",
-    "db:reset": "prisma db push --force-reset && tsx prisma/seed.ts"
+    "db:reset": "prisma db push --force-reset && tsx prisma/seed.ts",
+    "postinstall": "node scripts/set-db-provider.mjs && prisma generate",
+    "vercel-build": "node scripts/set-db-provider.mjs && prisma generate && prisma db push --skip-generate && next build"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",
     "@prisma/client": "^6.19.3",
+    "@vercel/blob": "^2.9.0",
     "bcryptjs": "^3.0.3",
     "clsx": "^2.1.1",
     "geist": "^1.9.2",
