@@ -83,3 +83,17 @@ export function buildImagePrompt(input: { subject: string; business: string; sec
     "Natural light, high-end commercial photography, no text, no logos, no watermark, no identifiable real people's faces in close-up.",
   ].filter(Boolean).join(" ");
 }
+
+/** Test d'authentification du fournisseur d'images — appel réel et bon marché (liste des modèles), sans générer d'image. */
+export async function testImageProvider(): Promise<string> {
+  const { provider } = imageStatus();
+  if (provider !== "openai") throw new ImageGenError(`Fournisseur inconnu : ${provider}`, "NOT_CONFIGURED");
+  if (!process.env.OPENAI_API_KEY) throw new ImageGenError("Non configuré : OPENAI_API_KEY manquante.", "NOT_CONFIGURED");
+  const res = await fetch("https://api.openai.com/v1/models", { headers: { Authorization: `Bearer ${process.env.OPENAI_API_KEY}` } });
+  if (res.status === 401) throw new ImageGenError("Clé OpenAI refusée (401). Vérifiez la clé.", "API");
+  if (!res.ok) {
+    const j = (await res.json().catch(() => null)) as { error?: { message?: string } } | null;
+    throw new ImageGenError(`OpenAI a répondu ${res.status}${j?.error?.message ? ` : ${j.error.message}` : ""}.`, "API");
+  }
+  return "Connexion OpenAI réussie. La génération d'images utilisera gpt-image-1 (facturée à l'usage, et peut nécessiter une organisation vérifiée).";
+}

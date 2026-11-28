@@ -251,10 +251,10 @@ export function findPreset(sector: string): SectorPreset {
   const guesses: [RegExp, string][] = [
     [/barb/, "barber"], [/coiff|capill/, "coiffure"], [/resto|restaur|brasserie|bistro|pizz|traiteur|crêp|creper/, "restaurant"],
     [/snack|kebab|sandwich|boulang|pâtiss|patiss|café|coffee/, "snack"], [/burger|tacos|fast|street/, "fastfood"],
-    [/chauff|chaudi|clim|pompe à chaleur|pac/, "chauffage"], [/plomb|sanitaire/, "plomberie"], [/garage|méca|meca|auto|carross|pneu/, "garage"],
+    [/chauff|chaudi|clim|pompe à chaleur|\bpac\b|climatis|géotherm|geotherm/, "chauffage"], [/plomb|sanitaire/, "plomberie"], [/garage|méca|meca|auto|carross|pneu/, "garage"],
     [/nettoy|ménage|menage|propret/, "nettoyage"], [/esth|beaut|spa|massage|institut/, "esthetique"], [/ongl|nail|manucur/, "onglerie"],
     [/immo|agence immo/, "immobilier"], [/sport|fitness|gym|muscu|coach|crossfit|yoga|pilates/, "fitness"],
-    [/boutique|magasin|shop|prêt-à|fleur/, "boutique"], [/artisan|menuis|maçon|macon|électric|electric|peint|carrel|couvr|paysag|ébén/, "artisan"],
+    [/boutique|magasin|shop|prêt-à|fleur/, "boutique"], [/artisan|menuis|maçon|macon|électric|electric|peint|carrel|couvr|toiture|charpent|zinguer|façad|facad|plâtr|platr|plafonn|enduit|terrass|isolation|rénov|renov|gros.?œuvre|gros.?oeuvre|btp|bâtiment|batiment|ébén|ebén|paysag|serrur|vitrier|véranda|veranda|ravalement|étanch|etanch|cuisiniste|parquet|placo/, "artisan"],
     [/freelance|indépendant|independant|consult|photograph|avocat|thérap|therap/, "independant"], [/pme|société|entreprise|industr|b2b/, "pme"],
   ];
   for (const [re, key] of guesses) if (re.test(s)) return PRESETS.find((p) => p.key === key)!;

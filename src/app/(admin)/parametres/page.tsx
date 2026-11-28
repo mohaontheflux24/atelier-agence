@@ -2,7 +2,7 @@ import { CheckCircle2, CircleDashed } from "lucide-react";
 import { PageHeader, Panel } from "@/components/ui/page";
 import { ActionButton, ActionForm, SubmitButton } from "@/components/ui/action-form";
 import { Field, Input, MoneyInput, Textarea } from "@/components/ui/fields";
-import { saveAgency, saveCommercial, changePassword, testAI } from "@/app/actions/settings";
+import { saveAgency, saveCommercial, changePassword, testAI, testImages, testVercel } from "@/app/actions/settings";
 import { getSettings, revisionRules } from "@/lib/queries";
 import { aiStatus } from "@/lib/ai/claude";
 import { imageStatus } from "@/lib/images/provider";
@@ -17,9 +17,9 @@ export default async function SettingsPage() {
   const r = revisionRules(s);
   const ai = aiStatus(), img = imageStatus(), dep = deployStatus();
   const integrations = [
-    { name: "IA — création et édition de sites", ok: ai.configured, detail: ai.configured ? `Modèle : ${ai.model}` : "Variable ANTHROPIC_API_KEY manquante", test: ai.configured },
-    { name: "IA — génération d'images", ok: img.configured, detail: img.configured ? `Fournisseur : ${img.provider}` : "Variable OPENAI_API_KEY manquante (IMAGE_PROVIDER=openai)" },
-    { name: "Publication (Vercel)", ok: dep.configured, detail: dep.configured ? "Déploiements et domaines via l'API Vercel" : "Variable VERCEL_TOKEN manquante — export ZIP disponible" },
+    { name: "IA — création et édition de sites", ok: ai.configured, detail: ai.configured ? `Modèle : ${ai.model}` : "Variable ANTHROPIC_API_KEY manquante", test: ai.configured ? testAI : null },
+    { name: "IA — génération d'images", ok: img.configured, detail: img.configured ? `Fournisseur : ${img.provider}` : "Variable OPENAI_API_KEY manquante (IMAGE_PROVIDER=openai)", test: img.configured ? testImages : null },
+    { name: "Publication (Vercel)", ok: dep.configured, detail: dep.configured ? "Déploiements et domaines via l'API Vercel" : "Variable VERCEL_TOKEN manquante — export ZIP disponible", test: dep.configured ? testVercel : null },
     { name: "Paiements (Stripe)", ok: false, detail: process.env.STRIPE_SECRET_KEY ? "Clé présente — intégration non activée dans cette version" : "Non activé : encaissements enregistrés manuellement" },
     { name: "URL publique de l'outil", ok: !!process.env.APP_URL, detail: `${appUrl()} — utilisée pour les liens clients et les formulaires des sites` },
   ];
@@ -54,7 +54,7 @@ export default async function SettingsPage() {
                 <li key={i.name} className="flex items-start gap-3 py-2.5 text-[13px]">
                   {i.ok ? <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-success" /> : <CircleDashed className="mt-0.5 h-4 w-4 shrink-0 text-faint" />}
                   <div className="min-w-0 flex-1"><div className="font-medium">{i.name}</div><div className="text-[12px] text-mute">{i.detail}</div></div>
-                  {i.test && <ActionButton action={testAI}>Tester</ActionButton>}
+                  {"test" in i && i.test && <ActionButton action={i.test}>Tester</ActionButton>}
                 </li>
               ))}
             </ul>

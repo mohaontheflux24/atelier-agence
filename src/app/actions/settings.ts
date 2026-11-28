@@ -7,6 +7,8 @@ import { fd, run } from "@/lib/action";
 import { parseEuros } from "@/lib/money";
 import { saveUpload } from "@/lib/storage";
 import { writeTextWithAI } from "@/lib/ai/claude";
+import { testImageProvider } from "@/lib/images/provider";
+import { testVercelToken } from "@/lib/deploy/vercel";
 
 const lines = (t: string) => t.split("\n").map((x) => x.trim()).filter(Boolean);
 
@@ -67,6 +69,20 @@ export async function testAI() {
   return run(async () => {
     await assertAdmin();
     const t = await writeTextWithAI("Réponds uniquement par le mot : OK");
-    return { ok: true, message: `Connexion à l'IA réussie (réponse : « ${t.slice(0, 40)} »)` };
+    return { ok: true, message: `Connexion à l'IA (Claude) réussie — réponse : « ${t.slice(0, 40)} ».` };
+  });
+}
+
+export async function testImages() {
+  return run(async () => {
+    await assertAdmin();
+    return { ok: true, message: await testImageProvider() };
+  });
+}
+
+export async function testVercel() {
+  return run(async () => {
+    await assertAdmin();
+    return { ok: true, message: await testVercelToken() };
   });
 }

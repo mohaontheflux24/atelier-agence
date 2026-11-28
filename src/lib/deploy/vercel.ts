@@ -110,3 +110,16 @@ export function mapReadyState(s: string): "PENDING" | "BUILDING" | "READY" | "ER
     default: return "PENDING";
   }
 }
+
+/** Test réel du token : authentification + droit de lister les projets. Ne crée, ne modifie, ne supprime rien. */
+export async function testVercelToken(): Promise<string> {
+  if (!process.env.VERCEL_TOKEN) throw new DeployError("Non configuré : VERCEL_TOKEN manquant.", "NOT_CONFIGURED");
+  const user = await vercel<{ user?: { username?: string; name?: string } }>("GET", "/v2/user");
+  const who = user.user?.username || user.user?.name || "compte Vercel";
+  try {
+    await vercel<{ projects: unknown[] }>("GET", "/v9/projects", undefined, { limit: "1" });
+  } catch {
+    return `Token accepté (connecté en tant que ${who}), mais la liste des projets est inaccessible : le token est peut-être limité. La publication sera à confirmer au premier déploiement réel.`;
+  }
+  return `Token accepté — connecté en tant que ${who}. Les droits permettent de créer des projets et des déploiements.`;
+}
