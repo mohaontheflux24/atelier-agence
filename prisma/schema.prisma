@@ -1,0 +1,469 @@
+// Base de données de l'outil interne de l'agence.
+// Montants : toujours en CENTIMES (Int) pour des calculs exacts.
+// Statuts : chaînes validées côté application (src/lib/constants.ts) pour rester portable SQLite <-> Postgres.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  name         String
+  passwordHash String
+  createdAt    DateTime @default(now())
+}
+
+/// Paramètres de l'agence (ligne unique id = "default")
+model Settings {
+  id                     String   @id @default("default")
+  agencyName             String   @default("Mon Agence Web")
+  legalName              String   @default("")
+  ownerName              String   @default("")
+  email                  String   @default("")
+  phone                  String   @default("")
+  address                String   @default("")
+  siret                  String   @default("")
+  vatNumber              String   @default("")
+  vatRate                Int      @default(0) // en centièmes de % : 2000 = 20 %
+  vatMention             String   @default("TVA non applicable, art. 293 B du CGI")
+  logoPath               String?
+  website                String   @default("")
+  iban                   String   @default("")
+  quoteValidityDays      Int      @default(30)
+  quotePrefix            String   @default("DEV")
+  invoicePrefix          String   @default("FAC")
+  quoteConditions        String   @default("")
+  depositPercent         Int      @default(30)
+  extraRevisionPrice     Int      @default(3000)
+  revisionRules          Json // { included: string[], excluded: string[], grouping: string, notCounted: string[] }
+  defaultDeliveryDays    Int      @default(14)
+  comparison             Json? // matrice du comparateur : { label, values: { [packSlug]: "yes"|"no"|texte } }[]
+  updatedAt              DateTime @updatedAt
+}
+
+model Client {
+  id          String    @id @default(cuid())
+  firstName   String    @default("")
+  lastName    String    @default("")
+  company     String
+  sector      String    @default("")
+  phone       String    @default("")
+  email       String    @default("")
+  address     String    @default("")
+  city        String    @default("")
+  postalCode  String    @default("")
+  website     String    @default("")
+  socials     Json
+  logoPath    String?
+  notes       String    @default("")
+  status      String    @default("PROSPECT") // PROSPECT | ACTIVE | INACTIVE | LOST
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  projects      Project[]
+  activities    Activity[]
+  nfcOrders     NfcOrder[]
+  subscriptions Subscription[]
+  payments      Payment[]
+  invoices      Invoice[]
+  assets        Asset[]
+}
+
+model Activity {
+  id        String   @id @default(cuid())
+  type      String // CLIENT_CREATED, QUOTE_CREATED, SITE_GENERATED, ...
+  message   String
+  clientId  String?
+  projectId String?
+  meta      Json
+  createdAt DateTime @default(now())
+  client    Client?  @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  project   Project? @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([createdAt])
+}
+
+model Pack {
+  id                String   @id @default(cuid())
+  slug              String   @unique
+  name              String
+  price             Int // centimes ; 0 + isCustom = sur devis
+  tagline           String   @default("")
+  audience          String   @default("")
+  maxPages          Int      @default(1)
+  pagesLabel        String   @default("")
+  revisionsIncluded Int      @default(1)
+  features          Json // string[]
+  excluded          Json // string[]
+  badge             String   @default("")
+  highlighted       Boolean  @default(false)
+  isCustom          Boolean  @default(false)
+  deliveryDays      Int      @default(14)
+  sortOrder         Int      @default(0)
+  active            Boolean  @default(true)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+  projects          Project[]
+}
+
+model Option {
+  id          String   @id @default(cuid())
+  slug        String   @unique
+  name        String
+  description String   @default("")
+  price       Int
+  category    String // DESIGN | FEATURE | SERVICE | VISIBILITY
+  billing     String   @default("ONE_TIME") // ONE_TIME | MONTHLY | YEARLY
+  durationMonths Int?
+  unit        String   @default("") // "page", "photo", ...
+  includes    Json // string[] (prestations incluses, ex : Pack Google + NFC)
+  featured    Boolean  @default(false)
+  requiresExternal Boolean @default(false) // nécessite un service externe / API / abonnement
+  active      Boolean  @default(true)
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  projectOptions ProjectOption[]
+}
+
+model Project {
+  id            String    @id @default(cuid())
+  name          String
+  clientId      String
+  packId        String?
+  sector        String    @default("")
+  siteType      String    @default("VITRINE_SIMPLE")
+  status        String    @default("PROSPECT")
+  brief         Json
+  notes         String    @default("")
+  discountType  String    @default("NONE") // NONE | PERCENT | AMOUNT
+  discountValue Int       @default(0) // centièmes de % ou centimes
+  customPackPrice Int?    // prix du pack sur mesure (centimes)
+  revisionsIncludedOverride Int?
+  extraRevisionPrice Int? // surcharge du tarif par modification
+  dueDate       DateTime?
+  priority      Boolean   @default(false)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  // Publication
+  siteName        String    @default("")
+  domain          String    @default("")
+  tempSubdomain   String    @default("")
+  hostingProvider String    @default("")
+  sslStatus       String    @default("NONE") // NONE | PENDING | ACTIVE | ERROR
+  vercelProjectId String?
+  publishedUrl    String    @default("")
+  publishedAt     DateTime?
+
+  client       Client           @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  pack         Pack?            @relation(fields: [packId], references: [id])
+  options      ProjectOption[]
+  tasks        ProjectTask[]
+  quotes       Quote[]
+  revisions    RevisionRequest[]
+  intakeForms  IntakeForm[]
+  assets       Asset[]
+  site         Site?
+  previewLinks PreviewLink[]
+  deployments  Deployment[]
+  activities   Activity[]
+  gbp          GbpChecklist?
+  nfcOrders    NfcOrder[]
+  payments     Payment[]
+  invoices     Invoice[]
+  subscriptions Subscription[]
+  expenses     Expense[]
+}
+
+model ProjectOption {
+  id        String  @id @default(cuid())
+  projectId String
+  optionId  String?
+  name      String
+  unitPrice Int
+  quantity  Int     @default(1)
+  billing   String  @default("ONE_TIME")
+  category  String  @default("")
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  option    Option? @relation(fields: [optionId], references: [id], onDelete: SetNull)
+}
+
+model ProjectTask {
+  id        String   @id @default(cuid())
+  projectId String
+  title     String
+  done      Boolean  @default(false)
+  createdAt DateTime @default(now())
+  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+}
+
+model Quote {
+  id         String    @id @default(cuid())
+  number     String    @unique
+  projectId  String
+  status     String    @default("DRAFT") // DRAFT | SENT | ACCEPTED | REFUSED | EXPIRED
+  lines      Json // snapshot QuoteLine[]
+  totals     Json // snapshot Totals
+  clientSnapshot Json
+  agencySnapshot Json
+  conditions String    @default("")
+  issuedAt   DateTime  @default(now())
+  validUntil DateTime
+  pdfPath    String?
+  createdAt  DateTime  @default(now())
+  project    Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  invoices   Invoice[]
+}
+
+model RevisionRequest {
+  id            String    @id @default(cuid())
+  projectId     String
+  source        String    @default("ADMIN") // ADMIN | CLIENT
+  title         String
+  description   String    @default("")
+  kind          String    @default("SIMPLE") // SIMPLE | MAJOR | BUGFIX
+  status        String    @default("PENDING") // PENDING | ACCEPTED | IN_PROGRESS | DONE | REFUSED
+  countsAgainstQuota Boolean @default(true)
+  billable      Boolean   @default(false)
+  price         Int       @default(0)
+  clientNotified Boolean  @default(false)
+  refusalReason String    @default("")
+  pagePath      String    @default("")
+  createdAt     DateTime  @default(now())
+  completedAt   DateTime?
+  project       Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+}
+
+model IntakeForm {
+  id          String    @id @default(cuid())
+  projectId   String
+  token       String    @unique
+  title       String
+  sectorKey   String
+  questions   Json // IntakeQuestion[]
+  answers     Json
+  status      String    @default("SENT") // SENT | OPENED | SUBMITTED | IMPORTED
+  submittedAt DateTime?
+  expiresAt   DateTime?
+  createdAt   DateTime  @default(now())
+  project     Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+}
+
+model Asset {
+  id        String   @id @default(cuid())
+  projectId String?
+  clientId  String?
+  kind      String // LOGO | PHOTO | GENERATED | DOCUMENT
+  source    String   @default("ADMIN") // ADMIN | CLIENT | AI
+  path      String // chemin relatif dans storage/uploads
+  filename  String
+  mime      String
+  size      Int
+  alt       String   @default("")
+  meta      Json
+  createdAt DateTime @default(now())
+  project   Project? @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  client    Client?  @relation(fields: [clientId], references: [id], onDelete: Cascade)
+}
+
+model Site {
+  id        String        @id @default(cuid())
+  projectId String        @unique
+  doc       Json // SiteDoc
+  updatedAt DateTime      @updatedAt
+  createdAt DateTime      @default(now())
+  project   Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  versions  SiteVersion[]
+}
+
+model SiteVersion {
+  id        String   @id @default(cuid())
+  siteId    String
+  doc       Json
+  label     String
+  source    String // AI_GENERATION | AI_EDIT | MANUAL | RESTORE | TEMPLATE | AUTOSAVE
+  createdAt DateTime @default(now())
+  site      Site     @relation(fields: [siteId], references: [id], onDelete: Cascade)
+
+  @@index([siteId, createdAt])
+}
+
+model Template {
+  id          String   @id @default(cuid())
+  name        String
+  category    String
+  description String   @default("")
+  doc         Json
+  favorite    Boolean  @default(false)
+  builtIn     Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model PreviewLink {
+  id         String    @id @default(cuid())
+  projectId  String
+  token      String    @unique
+  active     Boolean   @default(true)
+  expiresAt  DateTime?
+  approvedAt DateTime?
+  approvedBy String    @default("")
+  lastViewedAt DateTime?
+  createdAt  DateTime  @default(now())
+  project    Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+}
+
+model Deployment {
+  id          String   @id @default(cuid())
+  projectId   String
+  provider    String   @default("VERCEL")
+  status      String   @default("PENDING") // PENDING | BUILDING | READY | ERROR | CANCELED
+  url         String   @default("")
+  providerId  String   @default("")
+  versionId   String?
+  error       String   @default("")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  project     Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+}
+
+model GbpChecklist {
+  id         String   @id @default(cuid())
+  projectId  String   @unique
+  items      Json // { key, label, status: TODO|DONE|CLIENT|NA, note }[]
+  reviewUrl  String   @default("")
+  placeId    String   @default("")
+  profileUrl String   @default("")
+  accessStatus String @default("NONE") // NONE | REQUESTED | MANAGER | OWNER
+  notes      String   @default("")
+  updatedAt  DateTime @updatedAt
+  project    Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+}
+
+model NfcProduct {
+  id          String     @id @default(cuid())
+  name        String
+  type        String // PLATE | CARD | STICKER | PACK
+  description String     @default("")
+  price       Int
+  unitCost    Int        @default(0)
+  quantity    Int        @default(1)
+  active      Boolean    @default(true)
+  sortOrder   Int        @default(0)
+  orders      NfcOrder[]
+}
+
+model NfcOrder {
+  id              String     @id @default(cuid())
+  clientId        String
+  projectId       String?
+  productId       String?
+  quantity        Int        @default(1)
+  unitPrice       Int        @default(0)
+  model           String     @default("")
+  customText      String     @default("")
+  color           String     @default("")
+  logoPath        String?
+  targetUrl       String     @default("")
+  reviewUrl       String     @default("")
+  shippingFee     Int        @default(0)
+  customizationFee Int       @default(0)
+  installationFee Int        @default(0)
+  status          String     @default("DRAFT") // DRAFT | CONFIGURED | TESTED | PREPARED | SHIPPED | DELIVERED | CANCELLED
+  testedAt        DateTime?
+  testNote        String     @default("")
+  trackingNumber  String     @default("")
+  notes           String     @default("")
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
+  client          Client     @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  project         Project?   @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  product         NfcProduct? @relation(fields: [productId], references: [id], onDelete: SetNull)
+}
+
+model SubscriptionPlan {
+  id          String   @id @default(cuid())
+  name        String
+  description String   @default("")
+  price       Int
+  interval    String   @default("MONTHLY") // MONTHLY | YEARLY
+  content     Json
+  active      Boolean  @default(true)
+  sortOrder   Int      @default(0)
+  subscriptions Subscription[]
+}
+
+model Subscription {
+  id          String    @id @default(cuid())
+  clientId    String
+  projectId   String?
+  planId      String?
+  name        String
+  price       Int
+  interval    String    @default("MONTHLY")
+  status      String    @default("ACTIVE") // ACTIVE | PAUSED | CANCELLED
+  startDate   DateTime
+  renewalDate DateTime
+  endDate     DateTime?
+  notes       String    @default("")
+  stripeSubscriptionId String?
+  createdAt   DateTime  @default(now())
+  client      Client    @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  project     Project?  @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  plan        SubscriptionPlan? @relation(fields: [planId], references: [id], onDelete: SetNull)
+}
+
+model Invoice {
+  id        String    @id @default(cuid())
+  number    String    @unique
+  clientId  String
+  projectId String?
+  quoteId   String?
+  label     String
+  lines     Json
+  total     Int
+  status    String    @default("ISSUED") // DRAFT | ISSUED | PAID | PARTIAL | CANCELLED
+  issuedAt  DateTime  @default(now())
+  dueAt     DateTime?
+  createdAt DateTime  @default(now())
+  client    Client    @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  project   Project?  @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  quote     Quote?    @relation(fields: [quoteId], references: [id], onDelete: SetNull)
+  payments  Payment[]
+}
+
+model Payment {
+  id        String   @id @default(cuid())
+  clientId  String
+  projectId String?
+  invoiceId String?
+  amount    Int
+  type      String   @default("FULL") // DEPOSIT | BALANCE | FULL | RECURRING | EXTRA
+  status    String   @default("RECEIVED") // RECEIVED | PENDING | CANCELLED
+  method    String   @default("") // virement, espèces, CB, chèque...
+  date      DateTime @default(now())
+  notes     String   @default("")
+  createdAt DateTime @default(now())
+  client    Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  project   Project? @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  invoice   Invoice? @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
+}
+
+model Expense {
+  id        String   @id @default(cuid())
+  label     String
+  amount    Int
+  category  String   @default("OTHER") // HOSTING | DOMAIN | NFC | AI | SOFTWARE | OTHER
+  date      DateTime @default(now())
+  projectId String?
+  notes     String   @default("")
+  createdAt DateTime @default(now())
+  project   Project? @relation(fields: [projectId], references: [id], onDelete: SetNull)
+}

@@ -1,0 +1,286 @@
+import "server-only";
+import Anthropic from "@anthropic-ai/sdk";
+import { z } from "zod";
+import { SECTION_TYPES, SECTION_VARIANTS, STYLES, safeParseSiteDoc, type SiteDoc } from "../site/schema";
+import { applyOps, fixAnchors, OpSchema, outline, type Op } from "../site/patch";
+import { findPreset, FONT_CHOICES, PRESETS } from "../site/presets";
+import { ICON_NAMES } from "../site/icons";
+import type { GenerationInput } from "../site/generate-local";
+
+/**
+ * Intégration Claude (API Anthropic) pour :
+ *  - générer un site complet (SiteDoc) à partir du dossier client,
+ *  - appliquer des instructions en langage naturel sous forme d'opérations ciblées,
+ *  - analyser le SEO.
+ * Clé : ANTHROPIC_API_KEY (jamais dans le code). Modèle : ANTHROPIC_MODEL (défaut claude-opus-5-5).
+ */
+
+export class AIError extends Error {
+  constructor(message: string, public code: "NOT_CONFIGURED" | "API" | "INVALID_OUTPUT" | "REFUSAL" | "RATE_LIMIT" | "AUTH") {
+    super(message);
+  }
+}
+
+export function aiStatus() {
+  return { configured: !!process.env.ANTHROPIC_API_KEY, model: process.env.ANTHROPIC_MODEL || "claude-opus-5-5" };
+}
+
+function client(): Anthropic {
+  if (!process.env.ANTHROPIC_API_KEY) throw new AIError("IA non configurée : ajoutez ANTHROPIC_API_KEY dans les variables d'environnement.", "NOT_CONFIGURED");
+  // baseURL explicite : on ne réutilise pas une éventuelle variable ANTHROPIC_BASE_URL de l'environnement.
+  return new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY, baseURL: process.env.ANTHROPIC_API_BASE_URL || "https://api.anthropic.com", maxRetries: 2 });
+}
+
+async function callClaude(opts: { system: string; messages: Anthropic.Beta.Messages.BetaMessageParam[]; effort: "low" | "medium" | "high"; maxTokens: number }): Promise<string> {
+  const { model } = aiStatus();
+  const c = client();
+  try {
+    const stream = c.beta.messages.stream({
+      model,
+      max_tokens: opts.maxTokens,
+      system: [{ type: "text", text: opts.system, cache_control: { type: "ephemeral" } }],
+      messages: opts.messages,
+      thinking: { type: "adaptive" },
+      output_config: { effort: opts.effort },
+      // Repli côté serveur en cas de refus du modèle principal
+      betas: ["server-side-fallback-2026-07-01"],
+      fallbacks: "default",
+    });
+    const msg = await stream.finalMessage();
+    if (msg.stop_reason === "refusal") throw new AIError("La demande a été refusée par le modèle. Reformulez l'instruction.", "REFUSAL");
+    if (msg.stop_reason === "max_tokens") throw new AIError("Réponse IA tronquée (limite de longueur atteinte). Réessayez avec une demande plus ciblée.", "INVALID_OUTPUT");
+    return msg.content.flatMap((b) => (b.type === "text" ? [b.text] : [])).join("");
+  } catch (e) {
+    if (e instanceof AIError) throw e;
+    if (e instanceof Anthropic.AuthenticationError) throw new AIError("Clé API Anthropic invalide.", "AUTH");
+    if (e instanceof Anthropic.RateLimitError) throw new AIError("Limite d'utilisation de l'API atteinte, réessayez dans un instant.", "RATE_LIMIT");
+    if (e instanceof Anthropic.APIConnectionError) throw new AIError("Impossible de joindre l'API Anthropic (réseau).", "API");
+    if (e instanceof Anthropic.APIError) throw new AIError(`Erreur API Anthropic (${e.status ?? "?"}) : ${e.message}`, "API");
+    throw new AIError(e instanceof Error ? e.message : "Erreur inconnue", "API");
+  }
+}
+
+function extractJson(text: string): unknown {
+  const fenced = text.match(/```(?:json)?\s*([\s\S]*?)```/);
+  const raw = fenced ? fenced[1] : text;
+  const start = raw.search(/[{[]/);
+  const end = Math.max(raw.lastIndexOf("}"), raw.lastIndexOf("]"));
+  if (start < 0 || end < start) throw new AIError("La réponse de l'IA ne contient pas de JSON exploitable.", "INVALID_OUTPUT");
+  try {
+    return JSON.parse(raw.slice(start, end + 1));
+  } catch {
+    throw new AIError("JSON renvoyé par l'IA invalide.", "INVALID_OUTPUT");
+  }
+}
+
+/* --------------------------------------------------------------- prompts */
+
+const PROPS_REFERENCE = `Props par type de section (toutes facultatives sauf mention, chaînes en français) :
+- hero : eyebrow, title, subtitle, image, imageAlt, ctaPrimary{label,href}, ctaSecondary{label,href}, badges[string]
+- about : eyebrow, title, text (paragraphes séparés par une ligne vide), image, signature, stats[{value,label}]
+- services : eyebrow, title, intro, items[{title, description, price, icon, image}]
+- pricing : eyebrow, title, intro, groups[{name, items[{name, description, price}]}], note
+- menu : eyebrow, title, intro, categories[{name, items[{name, description, price, tags[string]}]}], note
+- gallery : eyebrow, title, intro, images[{src, alt, caption}]
+- features : eyebrow, title, items[{title, description, icon}]
+- stats : title, items[{value, label}]
+- testimonials : title, items[{quote, author, role, rating}], note
+- team : title, members[{name, role, image}]
+- hours : eyebrow, title, note   (les horaires viennent de meta.hours)
+- contact : eyebrow, title, text, showForm, showMap, formTitle   (coordonnées issues de meta)
+- cta : title, text, button{label,href}, secondary{label,href}
+- faq : eyebrow, title, items[{q, a}]
+- booking : eyebrow, title, text, externalUrl, buttonLabel, services[string]
+- quote : eyebrow, title, text, services[string]
+- zone : eyebrow, title, text, cities[string]
+- text : title, body
+- custom : html (HTML autonome, styles inline, pour un besoin vraiment spécifique)
+Champ commun facultatif : anchor (ancre de la section). Liens : "#ancre", "page:slug" (autre page), "tel:" (téléphone du site), "whatsapp:", ou URL https.
+Icônes disponibles : ${ICON_NAMES.join(", ")}.
+Variantes : ${SECTION_TYPES.map((t) => `${t}=[${SECTION_VARIANTS[t].join("|")}]`).join(" ; ")}.
+Section : {id, type, variant, tone?("default"|"surface"|"primary"|"dark"), hidden?, props}.`;
+
+const DOC_SHAPE = `Format SiteDoc (JSON strict) :
+{
+ "version": 1,
+ "meta": {"businessName","sector","lang":"fr","tagline","phone","whatsapp","email","address","city","postalCode","areaServed":[string],"hours":[{"day","hours"}],"socials":{"instagram":"https://…",…},"schemaType":"type schema.org (ex: BarberShop, Plumber, Restaurant)","siteUrl":"","favicon":""},
+ "theme": {"style": un de [${STYLES.join(", ")}], "colors": {"bg","surface","text","muted","primary","onPrimary","accent","border"} (hexadécimal #RRGGBB, contraste AA garanti entre text/bg et onPrimary/primary), "fonts": {"heading","body"} (Google Fonts, de préférence parmi : ${FONT_CHOICES.join(", ")}), "radius": "none|sm|md|lg|full", "buttonStyle": "solid|outline|pill", "headerStyle": "solid|transparent|centered", "density": "compact|normal|airy", "animations": boolean},
+ "nav": {"logoText","logo":"(url fournie ou vide)","cta": {"label","href"} | null},
+ "footer": {"text","showHours": true},
+ "floating": {"call": boolean, "whatsapp": boolean},
+ "pages": [{"id","slug" ("" pour l'accueil, sinon kebab-case),"title" (libellé du menu),"inNav": boolean,"seo": {"title" (≤ 60 car.),"description" (≤ 155 car.),"keywords":[string],"ogImage":"","noindex": false},"sections":[Section…]}]
+}`;
+
+const HONESTY = `Règles impératives d'honnêteté :
+- N'invente JAMAIS d'avis clients, de notes, de chiffres (années, clients, interventions), de certifications/labels (RGE, Qualibat…), de récompenses ni de garanties. Utilise uniquement les données fournies.
+- Si une information utile manque, écris une formulation neutre, ou "[à compléter]" pour une donnée factuelle indispensable.
+- Laisse testimonials.items vide si aucun avis réel n'est fourni.
+- N'invente pas d'URL d'image : utilise uniquement les URLs fournies, sinon "".
+- Pas de promesse de résultat (classement Google, délais garantis) non fournie par le client.`;
+
+function generationSystem(): string {
+  return `Tu es directeur artistique, UX designer et rédacteur web senior dans une agence française qui crée des sites pour commerces locaux, artisans, indépendants et PME.
+Tu produis un site complet sous forme de document JSON "SiteDoc", rendu ensuite par notre moteur.
+
+Objectif : un site professionnel, crédible, différent pour chaque client — pas un template où l'on remplace le nom.
+- Analyse le métier, la clientèle visée, les objectifs commerciaux (appel, réservation, devis, visite) et l'identité souhaitée.
+- Conçois la structure (pages, ordre des sections, variantes, tons alternés) en fonction du métier : un restaurant met la carte et la réservation en avant ; un chauffagiste le dépannage, la zone d'intervention et le devis ; un barber l'ambiance, les prestations et la prise de RDV.
+- Choisis une direction artistique cohérente (style, palette, typographies, rayons, densité). Varie les variantes de sections et alterne les fonds (tone) pour rythmer la page.
+- Rédige des textes concrets, orientés bénéfices, en français naturel, sans jargon ni superlatifs creux. Titres courts et forts. Appels à l'action explicites.
+- SEO local : titres et descriptions uniques par page incluant activité + ville quand pertinent, H1 unique (titre du hero), mots-clés réalistes.
+- Respecte strictement les limites du pack (nombre de pages, fonctionnalités incluses). Ajoute une page "mentions-legales" (inNav=false, noindex=true) avec des champs [à compléter].
+
+${HONESTY}
+
+${DOC_SHAPE}
+
+${PROPS_REFERENCE}
+
+Réponds UNIQUEMENT avec le JSON du SiteDoc, sans texte autour.`;
+}
+
+function packRules(input: GenerationInput): string {
+  const slug = input.pack?.slug ?? "starter";
+  const max = input.pack?.maxPages ?? 1;
+  const rules: Record<string, string> = {
+    starter: `Pack Starter : UNE seule page (hors mentions légales) avec un hero + au maximum 3 sections principales + contact. Design propre et sobre, animations désactivées. Pas de galerie avancée, pas de FAQ, pas de pages supplémentaires.`,
+    business: `Pack Business : jusqu'à ${max} pages (hors mentions légales). Design travaillé, structure adaptée au métier, page d'accueil complète, présentation, services, galerie si pertinente, contact avec formulaire, boutons appel + WhatsApp, Google Maps si adresse.`,
+    premium: `Pack Premium : jusqu'à ${max} pages (hors mentions légales). Design haut de gamme, sections personnalisées, animations élégantes, galerie avancée, SEO poussé (descriptions soignées, FAQ utile), fonctionnalités adaptées au métier.`,
+    "sur-mesure": `Pack Sur mesure : jusqu'à ${Math.max(max, 8)} pages, selon le besoin décrit.`,
+  };
+  return rules[slug] ?? rules.business;
+}
+
+export async function generateSiteWithAI(input: GenerationInput): Promise<SiteDoc> {
+  const preset = findPreset(input.sector);
+  const payload = {
+    entreprise: input.businessName,
+    secteur: input.sector,
+    direction_artistique_suggeree: { secteur_reference: preset.label, description: preset.direction, theme_de_depart: preset.theme },
+    autres_directions_bibliotheque: PRESETS.filter((p) => p.key !== preset.key).slice(0, 4).map((p) => ({ secteur: p.label, style: p.theme.style })),
+    type_de_site: input.siteType,
+    pack: input.pack,
+    regles_pack: packRules(input),
+    options_vendues: input.options,
+    dossier_client: input.brief,
+    logo: input.logoUrl || "",
+    photos_fournies: input.photos,
+    instructions_agence: input.instructions || "",
+    structure_template_base: input.baseDoc ? outline(input.baseDoc) : null,
+    theme_template_base: input.baseDoc?.theme ?? null,
+  };
+  const messages: Anthropic.Beta.Messages.BetaMessageParam[] = [
+    { role: "user", content: `Crée le site de ce client.\n\n${JSON.stringify(payload, null, 2)}` },
+  ];
+  let text = await callClaude({ system: generationSystem(), messages, effort: "high", maxTokens: 64000 });
+  for (let attempt = 0; attempt < 2; attempt++) {
+    let candidate: unknown;
+    let problem = "";
+    try {
+      candidate = extractJson(text);
+      const parsed = safeParseSiteDoc(candidate);
+      if (parsed.success) return fixAnchors(parsed.data);
+      problem = parsed.error.issues.slice(0, 8).map((i) => `${i.path.join(".")} : ${i.message}`).join("\n");
+    } catch (e) {
+      problem = e instanceof Error ? e.message : "JSON invalide";
+    }
+    if (attempt === 1) break;
+    messages.push({ role: "assistant", content: text }, { role: "user", content: `Le JSON ne respecte pas le format SiteDoc :\n${problem}\nRenvoie le SiteDoc complet corrigé, uniquement le JSON.` });
+    text = await callClaude({ system: generationSystem(), messages, effort: "medium", maxTokens: 64000 });
+  }
+  throw new AIError("L'IA n'a pas produit un site valide après correction. Réessayez ou utilisez le générateur structuré.", "INVALID_OUTPUT");
+}
+
+/* --------------------------------------------------------------- édition */
+
+const EditResponse = z.object({ summary: z.string(), ops: z.array(OpSchema) });
+
+function editSystem(): string {
+  return `Tu modifies un site existant (document JSON "SiteDoc") selon l'instruction d'un web designer de l'agence.
+Tu réponds par une liste d'OPÉRATIONS CIBLÉES, jamais par le document complet.
+
+Principe absolu : préserve tout ce qui n'est pas concerné. Si l'on demande la couleur d'un bouton, ne touche qu'à cette couleur. Pour "rends le site plus premium", ajuste le thème (style, palette, typographies, densité), éventuellement quelques variantes et les textes d'accroche — mais conserve le contenu métier (services, prix, horaires, coordonnées).
+
+Opérations (JSON) :
+- {"op":"set","path":"…","value":…}        remplace une valeur (objet, tableau, chaîne…)
+- {"op":"insert","path":"…liste","index":n,"value":…}   insère dans une liste (index omis = à la fin)
+- {"op":"remove","path":"…"}                  supprime un élément
+- {"op":"move","path":"…élément","to":n}       déplace un élément dans sa liste
+Chemins : segments séparés par "/". Dans une liste, un segment désigne un élément par son id (ou slug de page, "home" = accueil) ou son index.
+Exemples : "theme/colors/primary" ; "pages/home/sections/<id>/props/title" ; "pages/services/sections/<id>/props/items/2/price" ; "pages" (insert d'une page) ; "pages/home/sections" (insert d'une section).
+Nouvelle section : {"id":"<court unique>","type":…,"variant":…,"props":{…}}. Nouvelle page : {"id","slug","title","inNav":true,"seo":{"title","description","keywords":[],"ogImage":"","noindex":false},"sections":[…]} — pense à la cohérence de la navigation et des liens ("page:slug").
+Une image ne peut être remplacée que par une URL fournie dans le contexte (images disponibles), sinon laisse "" et signale-le dans summary.
+
+${HONESTY}
+
+${PROPS_REFERENCE}
+Contraintes thème : style parmi [${STYLES.join(", ")}], couleurs en hexadécimal, polices Google Fonts (ex : ${FONT_CHOICES.slice(0, 14).join(", ")}…).
+
+Réponds UNIQUEMENT avec : {"summary":"ce que tu as changé, en une ou deux phrases","ops":[…]}`;
+}
+
+export async function editSiteWithAI(
+  doc: SiteDoc,
+  instruction: string,
+  ctx: { pageId?: string | null; sectionId?: string | null; images?: { url: string; alt: string }[] },
+): Promise<{ doc: SiteDoc; summary: string; ops: Op[]; errors: string[] }> {
+  const focus = [
+    ctx.pageId ? `Page affichée dans l'éditeur : id=${ctx.pageId} (slug "${doc.pages.find((p) => p.id === ctx.pageId)?.slug || "home"}")` : "",
+    ctx.sectionId ? `Section sélectionnée : id=${ctx.sectionId} (si l'instruction est locale, elle porte sur cette section)` : "",
+  ].filter(Boolean).join("\n");
+  const messages: Anthropic.Beta.Messages.BetaMessageParam[] = [
+    {
+      role: "user",
+      content: `Plan du site :\n${outline(doc)}\n\nDocument complet :\n${JSON.stringify(doc)}\n\n${focus}\nImages disponibles : ${JSON.stringify(ctx.images ?? [])}\n\nInstruction : ${instruction}`,
+    },
+  ];
+  let text = await callClaude({ system: editSystem(), messages, effort: "medium", maxTokens: 32000 });
+  for (let attempt = 0; attempt < 2; attempt++) {
+    let problem = "";
+    try {
+      const parsed = EditResponse.safeParse(extractJson(text));
+      if (parsed.success) {
+        const r = applyOps(doc, parsed.data.ops);
+        if (r.applied > 0 || parsed.data.ops.length === 0) return { doc: r.doc, summary: parsed.data.summary, ops: parsed.data.ops, errors: r.errors };
+        problem = r.errors.join("\n");
+      } else problem = parsed.error.issues.slice(0, 6).map((i) => `${i.path.join(".")} : ${i.message}`).join("\n");
+    } catch (e) {
+      problem = e instanceof Error ? e.message : "JSON invalide";
+    }
+    if (attempt === 1) break;
+    messages.push({ role: "assistant", content: text }, { role: "user", content: `Tes opérations n'ont pas pu être appliquées :\n${problem}\nCorrige et renvoie uniquement {"summary","ops"}.` });
+    text = await callClaude({ system: editSystem(), messages, effort: "medium", maxTokens: 32000 });
+  }
+  throw new AIError("Les modifications proposées par l'IA n'ont pas pu être appliquées. Le site n'a pas été modifié.", "INVALID_OUTPUT");
+}
+
+/* --------------------------------------------------------------- SEO */
+
+const SeoResponse = z.object({
+  summary: z.string(),
+  suggestions: z.array(z.object({ title: z.string(), detail: z.string(), priority: z.enum(["haute", "moyenne", "basse"]) })),
+  ops: z.array(OpSchema).default([]),
+});
+
+export async function analyzeSeoWithAI(doc: SiteDoc, keywords: string): Promise<z.infer<typeof SeoResponse>> {
+  const system = `Tu es consultant SEO local pour des commerces et artisans français. Analyse le site (SiteDoc JSON) et propose des améliorations concrètes : titres SEO, meta descriptions, structure H1/H2, contenu des pages de services, SEO local (ville, zone, Google Business Profile), textes alternatifs des images, maillage interne, données structurées.
+Ne promets aucun classement. ${HONESTY}
+Fournis aussi des opérations ciblées (même format que l'éditeur : {"op":"set","path":"pages/<slug>/seo/title","value":"…"}) pour les corrections sûres (titres, descriptions, alt, mots-clés). N'invente pas de contenu factuel.
+Réponds UNIQUEMENT avec {"summary","suggestions":[{"title","detail","priority":"haute|moyenne|basse"}],"ops":[…]}.`;
+  const text = await callClaude({ system, messages: [{ role: "user", content: `Mots-clés / zone visés : ${keywords || "(non précisés)"}\n\nPlan :\n${outline(doc)}\n\nSite :\n${JSON.stringify(doc)}` }], effort: "medium", maxTokens: 24000 });
+  const parsed = SeoResponse.safeParse(extractJson(text));
+  if (!parsed.success) throw new AIError("Analyse SEO de l'IA illisible. Réessayez.", "INVALID_OUTPUT");
+  return parsed.data;
+}
+
+/* --------------------------------------------------------------- textes */
+
+export async function writeTextWithAI(prompt: string): Promise<string> {
+  const text = await callClaude({
+    system: `Tu es rédacteur pour une agence web française. Rédige des textes professionnels, concrets et honnêtes pour des commerces locaux. ${HONESTY} Réponds uniquement avec le texte demandé, sans préambule.`,
+    messages: [{ role: "user", content: prompt }],
+    effort: "low",
+    maxTokens: 4000,
+  });
+  return text.trim();
+}
