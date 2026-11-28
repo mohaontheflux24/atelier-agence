@@ -23,13 +23,7 @@ export async function seedDatabase(db: PrismaClient) {
   });
 
   // Admin
-  const email = process.env.ADMIN_EMAIL || "admin@agence.local";
-  const password = process.env.ADMIN_PASSWORD;
-  if (!(await db.user.findUnique({ where: { email } }))) {
-    if (!password || password.length < 10) throw new Error("ADMIN_PASSWORD doit être défini dans .env (10 caractères minimum) pour créer le compte admin.");
-    await db.user.create({ data: { email, name: "Administrateur", passwordHash: await bcrypt.hash(password, 12) } });
-    console.log(`✔ Compte admin créé : ${email}`);
-  }
+  await ensureAdmin(db);
 
   // Packs
   const packs = [
@@ -179,3 +173,27 @@ export async function seedDatabase(db: PrismaClient) {
   console.log("✔ Base initialisée");
 }
 
+
+/**
+ * Garantit l'existence du compte administrateur, synchronisé sur les variables d'environnement.
+ * Email mis en minuscules (comme à la connexion) pour éviter toute non-correspondance de casse.
+ * Le mot de passe est aligné sur ADMIN_PASSWORD (source de vérité) à chaque démarrage :
+ * pour le changer, modifier ADMIN_PASSWORD dans l'hébergement puis redéployer.
+ */
+export async function ensureAdmin(db: PrismaClient) {
+  const email = (process.env.ADMIN_EMAIL || "admin@agence.local").trim().toLowerCase();
+  const password = process.env.ADMIN_PASSWORD;
+  if (!password || password.length < 10) {
+    console.error("[admin] ADMIN_PASSWORD manquant ou trop court (10 caractères min.) : compte admin non configuré.");
+    return;
+  }
+  const passwordHash = await bcrypt.hash(password, 12);
+  const existing = await db.user.findUnique({ where: { email } });
+  if (existing) {
+    await db.user.update({ where: { email }, data: { passwordHash } });
+    console.log(`✔ Compte admin synchronisé : ${email}`);
+  } else {
+    await db.user.create({ data: { email, name: "Administrateur", passwordHash } });
+    console.log(`✔ Compte admin créé : ${email}`);
+  }
+}
