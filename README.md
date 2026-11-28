@@ -7,11 +7,17 @@ page d'offres). Il n'a accès à aucun outil interne.
 ## Démarrage
 
 ```bash
-npm install
-cp .env.example .env        # puis renseigner AUTH_SECRET, ADMIN_PASSWORD (10+ caractères)
-npx prisma db push          # crée la base SQLite (prisma/dev.db)
-npm run db:seed             # compte admin, packs 199/299/499/sur mesure, options, NFC, abonnements, 17 templates
-npm run dev                 # http://localhost:3000
+npm install --ignore-scripts   # --ignore-scripts : compatible avec les anciens macOS
+cp .env.example .env           # puis renseigner AUTH_SECRET, ADMIN_PASSWORD (10+ caractères)
+npx prisma db push             # crée la base SQLite (prisma/dev.db)
+npm run dev                    # http://localhost:3000
+```
+
+Au premier démarrage, le compte admin, les packs 199/299/499/sur mesure, les options, les produits NFC,
+les abonnements et les 17 templates sont créés automatiquement (`src/instrumentation.ts`).
+Sur Mac, `demarrer.command` fait tout cela en double-clic. Node.js 20 minimum.
+
+```bash
 ```
 
 Vérifications : `npm run typecheck`, `npm run lint`, `npm test`, `npm run build`.

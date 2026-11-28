@@ -24,11 +24,10 @@ fi
 
 if [ ! -d node_modules ]; then
   echo "Installation des composants (quelques minutes, une seule fois)…"
-  npm install || { read -r -p "Échec de l'installation. Entrée pour fermer."; exit 1; }
+  npm install --ignore-scripts || { read -r -p "Échec de l'installation. Entrée pour fermer."; exit 1; }
 fi
 
 npx prisma db push >/dev/null || { read -r -p "Échec de la base de données. Entrée pour fermer."; exit 1; }
-npm run db:seed --silent
 
 echo ""
 echo "Outil prêt : http://localhost:3000"
