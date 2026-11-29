@@ -103,6 +103,13 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
                   <LinkButton size="sm" href={`/domaines/${p.id}`}><Globe className="h-3.5 w-3.5" />Publication</LinkButton>
                   {p.publishedUrl && <a className="inline-flex items-center gap-1 text-accent hover:underline" href={p.publishedUrl} target="_blank" rel="noreferrer"><ExternalLink className="h-3.5 w-3.5" />{p.publishedUrl.replace(/^https?:\/\//, "")}</a>}
                 </div>
+                <div className="mt-3 border-t border-line-2 pt-3">
+                  <div className="mb-1.5 text-[12px] font-medium text-ink-2">Refaire le site</div>
+                  <div className="flex flex-wrap gap-2 text-[13px]">
+                    <ActionButton size="sm" variant="accent" action={generateSite.bind(null, p.id, "ai")} confirm={{ title: "Régénérer le site avec l'IA ?", body: "Le site actuel sera remplacé. L'ancienne version reste récupérable dans l'historique de l'éditeur.", confirmLabel: "Régénérer (IA)" }} successMessage="Site régénéré"><Wand2 className="h-3.5 w-3.5" />Régénérer (IA)</ActionButton>
+                    <ActionButton size="sm" action={generateSite.bind(null, p.id, "local")} confirm={{ title: "Régénérer avec le générateur structuré ?", body: "Reconstruit un site propre et coloré à partir des infos du projet. Le site actuel sera remplacé ; l'ancienne version reste dans l'historique de l'éditeur.", confirmLabel: "Régénérer" }} successMessage="Site régénéré">Générateur structuré</ActionButton>
+                  </div>
+                </div>
               </Panel>
             )}
             <Panel title="Tâches" padded={false}>
