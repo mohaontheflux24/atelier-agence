@@ -1,7 +1,7 @@
 "use client";
 import { useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, ArrowRight, Check, ImagePlus, Loader2, Search, Sparkles, Wand2, LayoutTemplate, Clock, UserPlus, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, ImagePlus, Loader2, Search, Sparkles, Wand2, LayoutTemplate, Clock, UserPlus, X, Link2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { SECTORS, SITE_TYPES } from "@/lib/constants";
 import { FEATURE_CHOICES, parseHoursText, parseServicesText } from "@/lib/brief";
@@ -15,6 +15,7 @@ import { useToast } from "@/components/ui/feedback";
 import { Button } from "@/components/ui/button";
 import { createProject } from "@/app/actions/projects";
 import { generateSite } from "@/app/actions/site";
+import { createIntakeForm } from "@/app/actions/intake";
 
 type ClientLite = { id: string; company: string; contact: string; sector: string; city: string; phone: string; email: string; address: string; postalCode: string };
 type TemplateLite = { id: string; name: string; category: string };
@@ -60,6 +61,8 @@ export function ProjectWizard({ clients, packs, options, templates, vatRate, aiC
   const [notes, setNotes] = useState("");
   // 8
   const [gen, setGen] = useState<"ai" | "local" | "template" | "none">(aiConfigured ? "ai" : "local");
+  // Mode de saisie des infos : l'agence remplit elle-même, ou on envoie un formulaire au client.
+  const [infoMode, setInfoMode] = useState<"manual" | "client">("manual");
   const [templateId, setTemplateId] = useState(templates[0]?.id ?? "");
 
   const pack = packs.find((p) => p.id === packId) ?? null;
@@ -115,6 +118,17 @@ export function ProjectWizard({ clients, packs, options, templates, vatRate, aiC
       const r = await createProject(fdata);
       if (!r.ok) { toast.error(r.message); setPhase(""); return; }
       const id = (r.data as { id: string }).id;
+      if (infoMode === "client") {
+        setPhase("Création du formulaire client…");
+        const f = new FormData();
+        f.set("sector", sector);
+        f.set("days", "30");
+        const ic = await createIntakeForm(id, f);
+        if (ic.ok) toast.success("Projet créé — formulaire de collecte prêt à envoyer au client");
+        else toast.error(`Projet créé, mais formulaire non généré : ${ic.message}`);
+        router.push(`/projets/${id}?tab=collecte`);
+        return;
+      }
       if (gen === "none") { toast.success("Projet créé"); router.push(`/projets/${id}`); return; }
       setPhase(gen === "ai" ? "Génération du site par l'IA… (1 à 3 minutes)" : "Génération du site…");
       const g = await generateSite(id, gen, gen === "template" ? templateId : undefined);
@@ -204,7 +218,18 @@ export function ProjectWizard({ clients, packs, options, templates, vatRate, aiC
             )}
 
             {step === 3 && (
-              <Step title="Informations du projet" desc="Tout est facultatif : vous pourrez compléter plus tard ou envoyer un formulaire de collecte au client.">
+              <Step title="Informations du projet" desc="Choisissez comment récupérer les informations : vous les saisissez, ou le client remplit un formulaire.">
+                <div className="mb-6 grid gap-2.5 sm:grid-cols-2">
+                  <Choice on={infoMode === "manual"} onClick={() => setInfoMode("manual")} icon={<Wand2 className="h-4 w-4" />} title="Je saisis les informations" desc="Vous remplissez vous-même les champs ci-dessous (vous pourrez compléter plus tard)." />
+                  <Choice on={infoMode === "client"} onClick={() => setInfoMode("client")} icon={<Link2 className="h-4 w-4" />} title="Le client remplit un formulaire" desc="Un lien de collecte est créé : le client saisit ses infos, son logo et ses photos depuis son téléphone." />
+                </div>
+                {infoMode === "client" ? (
+                  <div className="rounded-xl border border-line bg-canvas p-5 text-[13.5px] text-ink-2">
+                    <p className="font-medium text-ink">Formulaire de collecte</p>
+                    <p className="mt-1.5">À la création du projet, un lien de formulaire adapté au métier « {sector || "—"} » sera généré. Vous pourrez le copier et l&apos;envoyer au client. Dès qu&apos;il l&apos;aura rempli, ses informations (textes, logo, photos) arriveront automatiquement dans la fiche, et vous pourrez générer le site.</p>
+                    <p className="mt-3 text-[12.5px] text-mute">La génération du site se fera plus tard, une fois les informations reçues. Vous pouvez quand même choisir le pack et les options aux étapes suivantes.</p>
+                  </div>
+                ) : (
                 <div className="space-y-7">
                   <Group title="Activité">
                     <L label="Nom du projet"><input className="field" value={info.name} onChange={set("name")} placeholder={`Site ${companyName}`} /></L>
@@ -270,6 +295,7 @@ export function ProjectWizard({ clients, packs, options, templates, vatRate, aiC
                     <L label="Instructions pour la génération" hint="Consignes de direction artistique ou de contenu pour l'IA"><textarea className="field" rows={3} value={info.instructions} onChange={set("instructions")} /></L>
                   </Group>
                 </div>
+                )}
               </Step>
             )}
 
@@ -314,7 +340,16 @@ export function ProjectWizard({ clients, packs, options, templates, vatRate, aiC
               </Step>
             )}
 
-            {step === 7 && (
+            {step === 7 && infoMode === "client" && (
+              <Step title="Dernière étape" desc="Vous avez choisi d'envoyer un formulaire au client.">
+                <div className="rounded-xl border border-line bg-canvas p-5 text-[13.5px] text-ink-2">
+                  <p className="font-medium text-ink">Le projet va être créé avec son formulaire de collecte.</p>
+                  <p className="mt-1.5">Cliquez sur le bouton ci-dessous : vous arriverez sur la fiche du projet, onglet « Collecte client », où vous pourrez copier le lien et l&apos;envoyer au client. La génération du site se fera ensuite, une fois ses informations reçues.</p>
+                </div>
+              </Step>
+            )}
+
+            {step === 7 && infoMode === "manual" && (
               <Step title="Génération du site" desc="Le site est généré à partir du dossier client, du pack et des options. Vous le personnaliserez ensuite dans l'éditeur.">
                 <div className="grid gap-2.5">
                   <Choice on={gen === "ai"} disabled={!aiConfigured} onClick={() => setGen("ai")} icon={<Sparkles className="h-4 w-4" />} title="Générer avec l'IA" desc={aiConfigured ? "Structure, textes, direction artistique et SEO conçus sur mesure pour ce métier." : "Indisponible : ANTHROPIC_API_KEY n'est pas configurée (Paramètres → Intégrations)."} />
@@ -333,7 +368,7 @@ export function ProjectWizard({ clients, packs, options, templates, vatRate, aiC
                 <Button variant="primary" disabled={!canNext} onClick={() => setStep((s) => s + 1)}>Continuer<ArrowRight className="h-4 w-4" /></Button>
               ) : (
                 <Button variant="accent" size="lg" disabled={pending} onClick={submit}>
-                  {pending ? <><Loader2 className="h-4 w-4 animate-spin" />{phase}</> : gen === "none" ? "Créer le projet" : <>Créer et générer le site<Sparkles className="h-4 w-4" /></>}
+                  {pending ? <><Loader2 className="h-4 w-4 animate-spin" />{phase}</> : infoMode === "client" ? <>Créer le projet et le formulaire<Link2 className="h-4 w-4" /></> : gen === "none" ? "Créer le projet" : <>Créer et générer le site<Sparkles className="h-4 w-4" /></>}
                 </Button>
               )}
             </div>
