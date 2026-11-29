@@ -277,11 +277,17 @@ function reviewSystem(): string {
   return `Tu es directeur artistique et relecteur d'une agence web. On te donne un site (SiteDoc JSON) que l'IA vient de générer. Analyse-le comme le ferait un professionnel attentif et détecte les problèmes CONCRETS, puis propose les corrections.
 
 Cherche notamment :
+- COULEURS GLOBALES DU THÈME (theme/colors) — c'est le plus visible, vérifie-le en PREMIER :
+  · Le pied de page et les cartes utilisent "surface". Si "surface" est une couleur VIVE/saturée (rose, bleu, vert…), le texte devient illisible → corrige theme/colors/surface pour une couleur CLAIRE et douce (ex. crème très clair).
+  · "bg" (fond général) doit être clair ; "text" doit être foncé ; "muted" (texte secondaire) doit rester lisible sur bg et surface. Vérifie le contraste bg/text, surface/text, surface/muted ; corrige si c'est faible.
+  · "on-primary" (onPrimary) est le texte posé sur la couleur principale : il doit CONTRASTER fortement avec "primary" (souvent blanc/crème si primary est foncé). S'il est trop proche de primary, corrige-le (titres et boutons deviennent sinon invisibles).
+  Pour corriger : {"op":"set","path":"theme/colors/surface","value":"#FBF6EC"} etc. Garde les couleurs de marque (primary) mais rends tout LISIBLE.
 - Textes vides, de remplissage ou "à compléter" / placeholder laissés tels quels.
 - Incohérences et répétitions (deux sections qui disent la même chose, titres génériques type "Titre principal", "Nos services" sans contenu réel).
 - Logique : un bouton sans libellé, un appel à l'action qui renvoie nulle part, une section vide (galerie sans images, avis sans avis), un ordre de sections illogique.
-- Lisibilité / cohérence visuelle : si une section force une couleur (bg) peu lisible, ou un texte (fg) peu contrasté — corrige la couleur, pas le contenu. Préfère retirer un "bg"/"fg" douteux (op remove) pour revenir au réglage sûr.
+- Lisibilité par section : si une section force une couleur (bg) peu lisible, ou un texte (fg) peu contrasté — corrige la couleur, pas le contenu. Préfère retirer un "bg"/"fg" douteux (op remove) pour revenir au réglage sûr.
 - Fautes d'orthographe ou de français évidentes.
+Priorité : signale et corrige d'abord les problèmes VISIBLES (couleurs, lisibilité, boutons invisibles, sections vides) avant les détails invisibles (SEO, alt).
 
 Règles :
 - Ne touche JAMAIS aux faits : prix, téléphone, email, adresse, horaires, nom. Sauf si c'est un placeholder évident ("0470 00 00 00", "à compléter", "exemple@…").
