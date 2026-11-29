@@ -82,6 +82,7 @@ const PROPS_REFERENCE = `Props par type de section (toutes facultatives sauf men
 - pricing : eyebrow, title, intro, groups[{name, items[{name, description, price}]}], note
 - menu : eyebrow, title, intro, categories[{name, items[{name, description, price, tags[string]}]}], note
 - gallery : eyebrow, title, intro, images[{src, alt, caption}]
+- showcase : eyebrow, title, intro, image (grande image nette, obligatoire pour l'effet), imageAlt, steps[{title, text, focus}]  — SECTION IMMERSIVE : en défilant, l'image reste fixe et zoome sur chaque étape. "focus" (facultatif) = "x% y% zoom" vers lequel l'image zoome (ex "30% 35% 1.3") ; laisse "" pour un zoom automatique. 3 à 5 étapes idéalement.
 - features : eyebrow, title, items[{title, description, icon}]
 - stats : title, items[{value, label}]
 - testimonials : title, items[{quote, author, role, rating}], note
@@ -126,6 +127,7 @@ Objectif : un site professionnel, crédible, différent pour chaque client — p
 - Analyse le métier, la clientèle visée, les objectifs commerciaux (appel, réservation, devis, visite) et l'identité souhaitée.
 - Conçois la structure (pages, ordre des sections, variantes, tons alternés) en fonction du métier : un restaurant met la carte et la réservation en avant ; un chauffagiste le dépannage, la zone d'intervention et le devis ; un barber l'ambiance, les prestations et la prise de RDV.
 - Choisis une direction artistique cohérente (style, palette, typographies, rayons, densité). Varie les variantes de sections et alterne les fonds (tone) pour rythmer la page.
+- SECTION IMMERSIVE (showcase) : dès qu'une image forte est disponible (produit, réalisation, intérieur, plat signature…), ajoute UNE section "showcase" variante "scroll" pour un effet premium — l'image zoome sur chaque étape au défilement. Remplis "image" avec une URL fournie et écris 3 à 5 "steps" (titre + texte) mettant en avant les atouts ou étapes. Si aucune image n'est fournie, n'ajoute pas cette section (elle serait vide). Une seule par site, de préférence sur l'accueil.
 - Rédige des textes concrets, orientés bénéfices, en français naturel, sans jargon ni superlatifs creux. Titres courts et forts. Appels à l'action explicites.
 - SEO local : titres et descriptions uniques par page incluant activité + ville quand pertinent, H1 unique (titre du hero), mots-clés réalistes.
 - Respecte strictement les limites du pack (nombre de pages, fonctionnalités incluses). Ajoute une page "mentions-legales" (inNav=false, noindex=true) avec des champs [à compléter].

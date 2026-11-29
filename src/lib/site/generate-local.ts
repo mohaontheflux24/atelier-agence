@@ -144,6 +144,15 @@ export function generateLocalSite(input: GenerationInput): SiteDoc {
   const menu = isFood ? sec("menu", tier === "starter" ? "classic" : "two-columns", { eyebrow: "La carte", title: "Notre carte", categories: menuCats.length ? menuCats : [{ name: "La carte", items: svc.map((s) => ({ name: s.title, description: s.description, price: s.price, tags: [] })) }], note: "Allergènes : informations disponibles sur demande." }) : null;
   const gallery = sec("gallery", tier === "premium" ? "masonry" : "grid", { eyebrow: "En images", title: isFood ? "Nos plats" : ["artisan", "chauffage", "plomberie", "nettoyage", "garage"].includes(preset.key) ? "Nos réalisations" : "Galerie", images: photos.slice(0, tier === "premium" ? 12 : 6).map((p) => ({ src: p.url, alt: p.alt, caption: "" })) });
   const featuresSec = sec("features", tier === "starter" ? "band" : "grid", { title: "Pourquoi nous choisir", items: features }, "surface");
+  // Section immersive (effet au défilement) : seulement si une image est disponible et hors starter.
+  const showcase = tier !== "starter" && photos.length ? sec("showcase", "scroll", {
+    eyebrow: "En détail",
+    title: isFood ? "Nos créations de près" : "Notre savoir-faire en détail",
+    intro: "",
+    image: photos[0].url,
+    imageAlt: photos[0].alt || name,
+    steps: (features.length ? features : preset.features).slice(0, 4).map((f) => ({ title: f.title, text: f.description || "", focus: "" })),
+  }) : null;
   const hoursSec = b.hours.length ? sec("hours", "table", { eyebrow: "Horaires", title: "Quand nous trouver", note: "" }) : null;
   const zoneSec = zone.length ? sec("zone", "chips", { eyebrow: "Secteur", title: "Zone d'intervention", text: `Nous intervenons à ${zone.slice(0, 3).join(", ")}${zone.length > 3 ? " et alentours" : ""}.`, cities: zone }) : null;
   const contactSec = sec("contact", tier === "starter" ? "card" : "split", { eyebrow: "Contact", title: "Nous contacter", text: b.phone ? "Appelez-nous ou envoyez un message, nous vous répondons rapidement." : "Envoyez-nous un message, nous vous répondons rapidement.", showForm: true, showMap: tier !== "starter" && !!(b.address || b.city), formTitle: "Envoyer un message" });
@@ -170,7 +179,7 @@ export function generateLocalSite(input: GenerationInput): SiteDoc {
     const main = isFood ? [menu, about, hoursSec] : [servicesSec, about, tier === "starter" ? null : featuresSec];
     pages = [page("", "Accueil", [hero, ...main.filter(Boolean).slice(0, 3), booking ?? quoteSec, contactSec])];
   } else {
-    const home = page("", "Accueil", [hero, isFood ? menu : servicesSec, featuresSec, gallery.props.images && (gallery.props.images as unknown[]).length ? gallery : null, testimonials, cta]);
+    const home = page("", "Accueil", [hero, isFood ? menu : servicesSec, featuresSec, showcase, gallery.props.images && (gallery.props.images as unknown[]).length ? gallery : null, testimonials, cta]);
     const list: Page[] = [home];
     if (isFood) list.push(page("carte", "La carte", [sec("hero", "minimal", { eyebrow: "La carte", title: "Notre carte", subtitle: "", ctaPrimary: primaryCta, ctaSecondary: { label: "", href: "" }, badges: [] }), menu, hoursSec]));
     else list.push(page("services", "Services", [sec("hero", "minimal", { eyebrow: "Prestations", title: "Nos services", subtitle: tagline, ctaPrimary: primaryCta, ctaSecondary: { label: "", href: "" }, badges: [] }), { ...servicesSec, id: newId("ser"), variant: "list" }, pricing, quoteSec, faq]));

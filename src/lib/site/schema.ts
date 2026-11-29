@@ -6,7 +6,7 @@ import { z } from "zod";
  */
 
 export const SECTION_TYPES = [
-  "hero", "about", "services", "pricing", "menu", "gallery", "features", "stats", "testimonials",
+  "hero", "about", "services", "pricing", "menu", "gallery", "showcase", "features", "stats", "testimonials",
   "team", "hours", "contact", "cta", "faq", "booking", "quote", "zone", "text", "custom",
 ] as const;
 export type SectionType = (typeof SECTION_TYPES)[number];
@@ -18,6 +18,7 @@ export const SECTION_VARIANTS: Record<SectionType, string[]> = {
   pricing: ["table", "cards"],
   menu: ["classic", "two-columns", "cards"],
   gallery: ["grid", "masonry", "carousel"],
+  showcase: ["scroll", "stack"],
   features: ["grid", "checklist", "band"],
   stats: ["row", "band"],
   testimonials: ["cards", "single"],
@@ -35,7 +36,7 @@ export const SECTION_VARIANTS: Record<SectionType, string[]> = {
 
 export const SECTION_LABELS: Record<SectionType, string> = {
   hero: "En-tête (hero)", about: "À propos", services: "Services", pricing: "Tarifs", menu: "Menu / carte",
-  gallery: "Galerie", features: "Points forts", stats: "Chiffres clés", testimonials: "Avis clients", team: "Équipe",
+  gallery: "Galerie", showcase: "Immersive (au défilement)", features: "Points forts", stats: "Chiffres clés", testimonials: "Avis clients", team: "Équipe",
   hours: "Horaires", contact: "Contact", cta: "Appel à l'action", faq: "FAQ", booking: "Réservation",
   quote: "Demande de devis", zone: "Zone d'intervention", text: "Texte libre", custom: "HTML personnalisé",
 };
@@ -147,6 +148,7 @@ export function defaultSection(type: SectionType): Section {
     pricing: { title: "Tarifs", intro: "", groups: [{ name: "Prestations", items: [{ name: "Prestation", description: "", price: "0 €" }] }], note: "" },
     menu: { title: "La carte", intro: "", categories: [{ name: "Entrées", items: [{ name: "Plat", description: "", price: "0 €", tags: [] }] }], note: "Allergènes : liste disponible sur demande." },
     gallery: { title: "Galerie", intro: "", images: [] },
+    showcase: { eyebrow: "", title: "Découvrez en détail", intro: "", image: "", imageAlt: "", steps: [{ title: "Un point fort", text: "Décrivez ce détail, cette fonctionnalité ou cette étape. En défilant, l'image zoome dessus.", focus: "" }] },
     features: { title: "Pourquoi nous choisir", items: [{ title: "Point fort", description: "Explication courte." }] },
     stats: { items: [{ value: "10+", label: "années d'expérience" }] },
     testimonials: { title: "Ils nous font confiance", items: [], note: "" },
