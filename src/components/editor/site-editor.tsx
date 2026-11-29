@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import {
   ArrowLeft, Monitor, Tablet, Smartphone, Undo2, Redo2, History, Sparkles, Loader2, Plus, Copy, Trash2, Eye, EyeOff, ArrowUp, ArrowDown,
-  Layers, FileText, Palette, Info, ImageIcon, Save, ExternalLink, X, Check, Upload, Wand2, LayoutTemplate, CornerDownLeft,
+  Layers, FileText, Palette, Info, ImageIcon, Save, ExternalLink, X, Check, Upload, Wand2, LayoutTemplate, CornerDownLeft, ClipboardCheck,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { renderPage } from "@/lib/site/render";
@@ -13,7 +13,9 @@ import { fixAnchors } from "@/lib/site/patch";
 import { slugify } from "@/lib/utils";
 import { useConfirm, useToast } from "@/components/ui/feedback";
 import { PropsEditor } from "./props-editor";
-import { aiEditSite, saveSiteDoc, listVersions, restoreVersion, saveAsTemplate, generateImages } from "@/app/actions/site";
+import { aiEditSite, saveSiteDoc, listVersions, restoreVersion, saveAsTemplate, generateImages, aiReviewSite, aiApplyOps } from "@/app/actions/site";
+
+type ReviewIssue = { title: string; detail: string; severity: "haute" | "moyenne" | "basse" };
 import { aiEditTemplate, saveTemplateDoc } from "@/app/actions/templates";
 import { uploadAssets } from "@/app/actions/projects";
 
@@ -156,6 +158,35 @@ export function SiteEditor({ kind, id, title, initialDoc, assets: initialAssets,
     });
   };
 
+  /* ---------- relecture / auto-correction ---------- */
+  const [review, setReview] = useState<{ summary: string; issues: ReviewIssue[]; ops: string; willApply: number } | null>(null);
+  const [reviewPending, startReview] = useTransition();
+  const runReview = () => {
+    if (!aiConfigured) { toast.error("IA non configurée : ajoutez ANTHROPIC_API_KEY (Paramètres → Intégrations)."); return; }
+    if (kind !== "site") { toast.error("La relecture est disponible sur un site de projet."); return; }
+    setAiResult(null);
+    startReview(async () => {
+      const r = await aiReviewSite(id, JSON.stringify(docRef.current));
+      if (!r.ok) { toast.error(r.message); return; }
+      const d = r.data as { summary: string; issues: ReviewIssue[]; ops: string; willApply: number };
+      setReview(d);
+      if (d.issues.length === 0 && d.willApply === 0) toast.success("Aucune erreur détectée 🎉");
+    });
+  };
+  const applyReview = () => {
+    if (!review) return;
+    startReview(async () => {
+      const r = await aiApplyOps(id, JSON.stringify(docRef.current), review.ops, "Corrections automatiques (IA)");
+      if (!r.ok) { toast.error(r.message); return; }
+      const d = r.data as { doc: SiteDoc; applied: number; errors: string[] };
+      commit(d.doc, { save: false });
+      if (!d.doc.pages.some((p) => p.id === pageId)) setPageId(d.doc.pages[0].id);
+      setReview(null);
+      setAiResult({ summary: `Corrections appliquées (${d.applied}).`, errors: d.errors });
+      toast.success(r.message ?? "Corrigé");
+    });
+  };
+
   /* ---------- images ---------- */
   const pickImage = (apply: (url: string) => void) => setPicker(() => apply);
 
@@ -227,6 +258,31 @@ export function SiteEditor({ kind, id, title, initialDoc, assets: initialAssets,
                 <button onClick={() => setAiResult(null)} className="shrink-0 text-mute" aria-label="Fermer"><X className="h-3.5 w-3.5" /></button>
               </div>
             )}
+            {review && (
+              <div className="mb-2 rounded-lg border border-line bg-canvas px-3 py-2.5 text-[12.5px]">
+                <div className="mb-1.5 flex items-start gap-2">
+                  <ClipboardCheck className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
+                  <div className="min-w-0 flex-1 font-medium">{review.summary}</div>
+                  <button onClick={() => setReview(null)} className="shrink-0 text-mute" aria-label="Fermer"><X className="h-3.5 w-3.5" /></button>
+                </div>
+                {review.issues.length > 0 ? (
+                  <ul className="scroll-thin mb-2 max-h-44 space-y-1.5 overflow-y-auto">
+                    {review.issues.map((it, i) => (
+                      <li key={i} className="flex items-start gap-2">
+                        <span className={cn("mt-1 h-1.5 w-1.5 shrink-0 rounded-full", it.severity === "haute" ? "bg-danger" : it.severity === "moyenne" ? "bg-warn" : "bg-mute")} />
+                        <div className="min-w-0"><span className="font-medium">{it.title}</span>{it.detail && <span className="text-ink-2"> — {it.detail}</span>}</div>
+                      </li>
+                    ))}
+                  </ul>
+                ) : <div className="mb-2 text-ink-2">Aucune erreur détectée. 🎉</div>}
+                {review.willApply > 0 && (
+                  <div className="flex items-center gap-2">
+                    <button onClick={applyReview} disabled={reviewPending} className="inline-flex h-8 items-center gap-1.5 rounded-[8px] bg-accent px-3 text-[12.5px] font-medium text-white hover:bg-accent-2 disabled:opacity-50">{reviewPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Wand2 className="h-3.5 w-3.5" />}Corriger tout ({review.willApply})</button>
+                    <button onClick={() => setReview(null)} className="text-[12px] text-mute hover:text-ink">Ignorer</button>
+                  </div>
+                )}
+              </div>
+            )}
             <form onSubmit={(e) => { e.preventDefault(); runAi(prompt); }} className="flex items-center gap-2">
               <div className="relative min-w-0 flex-1">
                 <Sparkles className={cn("pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2", aiConfigured ? "text-accent" : "text-faint")} />
@@ -235,7 +291,10 @@ export function SiteEditor({ kind, id, title, initialDoc, assets: initialAssets,
               </div>
               <button type="submit" disabled={aiPending || !prompt.trim()} className="inline-flex h-10 items-center gap-1.5 rounded-[9px] bg-accent px-4 text-[13px] font-medium text-white hover:bg-accent-2 disabled:opacity-50">{aiPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <CornerDownLeft className="h-4 w-4" />}<span className="hidden sm:inline">{aiPending ? "L'IA modifie…" : "Appliquer"}</span></button>
             </form>
-            <div className="scroll-thin mt-2 flex gap-1.5 overflow-x-auto">
+            <div className="scroll-thin mt-2 flex items-center gap-1.5 overflow-x-auto">
+              {kind === "site" && (
+                <button type="button" disabled={aiPending || reviewPending} onClick={runReview} title="L'IA relit le site et repère les erreurs (lisibilité, textes vides, incohérences), puis vous propose de tout corriger." className="shrink-0 inline-flex items-center gap-1.5 rounded-full border border-accent/40 bg-accent-soft/60 px-2.5 py-1 text-[11.5px] font-medium text-accent hover:bg-accent-soft disabled:opacity-50">{reviewPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ClipboardCheck className="h-3.5 w-3.5" />}Analyser les erreurs</button>
+              )}
               {SUGGESTIONS.map((s) => <button key={s} disabled={aiPending} onClick={() => runAi(s)} className="shrink-0 rounded-full border border-line px-2.5 py-1 text-[11.5px] text-ink-2 hover:border-[#cfcec9] hover:text-ink disabled:opacity-50">{s}</button>)}
             </div>
           </div>

@@ -11,7 +11,7 @@ import { fileUrl, readStored, saveBuffer } from "@/lib/storage";
 import { generateLocalSite, colorizeDoc, type GenerationInput } from "@/lib/site/generate-local";
 import { findPreset } from "@/lib/site/presets";
 import { safeParseSiteDoc, type SiteDoc } from "@/lib/site/schema";
-import { aiStatus, editSiteWithAI, generateSiteWithAI, analyzeSeoWithAI, writeTextWithAI } from "@/lib/ai/claude";
+import { aiStatus, editSiteWithAI, generateSiteWithAI, analyzeSeoWithAI, writeTextWithAI, reviewSiteWithAI, type ReviewIssue } from "@/lib/ai/claude";
 import { applyOps, type Op } from "@/lib/site/patch";
 import { buildImagePrompt, getImageProvider, type ImageSize } from "@/lib/images/provider";
 
@@ -122,6 +122,32 @@ export async function aiEditSite(projectId: string, docJson: string, instruction
     const p = await db.project.findUniqueOrThrow({ where: { id: projectId } });
     await logActivity("SITE_EDITED", `Site modifié (IA) : « ${instruction.slice(0, 60)} »`, { projectId, clientId: p.clientId });
     return { ok: true, message: r.summary, data: { doc: r.doc, summary: r.summary, errors: r.errors } };
+  });
+}
+
+/** Relecture : l'IA analyse le site courant, liste les problèmes et prépare les corrections (sans les appliquer). */
+export async function aiReviewSite(projectId: string, docJson: string): Promise<ActionResult<{ summary: string; issues: ReviewIssue[]; ops: string; willApply: number }>> {
+  return run(async () => {
+    await assertAdmin();
+    const parsed = safeParseSiteDoc(JSON.parse(docJson));
+    if (!parsed.success) return { ok: false, message: "Document courant invalide" };
+    const r = await reviewSiteWithAI(parsed.data);
+    return { ok: true, message: r.summary, data: { summary: r.summary, issues: r.issues, ops: JSON.stringify(r.ops), willApply: r.willApply } };
+  });
+}
+
+/** Applique des corrections (relecture) au document courant de l'éditeur et l'enregistre. */
+export async function aiApplyOps(projectId: string, docJson: string, opsJson: string, label: string): Promise<ActionResult<{ doc: SiteDoc; applied: number; errors: string[] }>> {
+  return run(async () => {
+    await assertAdmin();
+    const parsed = safeParseSiteDoc(JSON.parse(docJson));
+    if (!parsed.success) return { ok: false, message: "Document courant invalide" };
+    const r = applyOps(parsed.data, JSON.parse(opsJson) as Op[]);
+    if (!r.applied) return { ok: false, message: r.errors[0] ?? "Aucune correction à appliquer" };
+    await saveDoc(projectId, r.doc, label, "AI_EDIT");
+    const p = await db.project.findUniqueOrThrow({ where: { id: projectId } });
+    await logActivity("SITE_EDITED", `Corrections automatiques appliquées (${r.applied})`, { projectId, clientId: p.clientId });
+    return { ok: true, message: `${r.applied} correction(s) appliquée(s)${r.errors.length ? `, ${r.errors.length} ignorée(s)` : ""}`, data: { doc: r.doc, applied: r.applied, errors: r.errors } };
   });
 }
 

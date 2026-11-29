@@ -260,6 +260,58 @@ export async function editSiteWithAI(
   throw new AIError("Les modifications proposées par l'IA n'ont pas pu être appliquées. Le site n'a pas été modifié.", "INVALID_OUTPUT");
 }
 
+/* --------------------------------------------------------------- relecture / auto-correction */
+
+const ReviewResponse = z.object({
+  summary: z.string(),
+  issues: z.array(z.object({
+    title: z.string(),
+    detail: z.string().default(""),
+    severity: z.enum(["haute", "moyenne", "basse"]).default("moyenne"),
+  })).default([]),
+  ops: z.array(OpSchema).default([]),
+});
+export type ReviewIssue = { title: string; detail: string; severity: "haute" | "moyenne" | "basse" };
+
+function reviewSystem(): string {
+  return `Tu es directeur artistique et relecteur d'une agence web. On te donne un site (SiteDoc JSON) que l'IA vient de générer. Analyse-le comme le ferait un professionnel attentif et détecte les problèmes CONCRETS, puis propose les corrections.
+
+Cherche notamment :
+- Textes vides, de remplissage ou "à compléter" / placeholder laissés tels quels.
+- Incohérences et répétitions (deux sections qui disent la même chose, titres génériques type "Titre principal", "Nos services" sans contenu réel).
+- Logique : un bouton sans libellé, un appel à l'action qui renvoie nulle part, une section vide (galerie sans images, avis sans avis), un ordre de sections illogique.
+- Lisibilité / cohérence visuelle : si une section force une couleur (bg) peu lisible, ou un texte (fg) peu contrasté — corrige la couleur, pas le contenu. Préfère retirer un "bg"/"fg" douteux (op remove) pour revenir au réglage sûr.
+- Fautes d'orthographe ou de français évidentes.
+
+Règles :
+- Ne touche JAMAIS aux faits : prix, téléphone, email, adresse, horaires, nom. Sauf si c'est un placeholder évident ("0470 00 00 00", "à compléter", "exemple@…").
+- Chaque correction = une opération ciblée (même format que l'éditeur). Préserve tout le reste.
+${HONESTY}
+
+Opérations : {"op":"set","path":"…","value":…} · {"op":"insert","path":"…liste","index":n,"value":…} · {"op":"remove","path":"…"} · {"op":"move","path":"…","to":n}. Chemins "/"-séparés, un segment = id/slug/index. Ex : "pages/home/sections/<id>/props/title", "pages/home/sections/<id>/bg".
+
+Réponds UNIQUEMENT avec : {"summary":"bilan en 1-2 phrases","issues":[{"title":"problème court","detail":"explication + correction","severity":"haute|moyenne|basse"}],"ops":[…]}. Si rien à corriger, renvoie issues:[] et ops:[].`;
+}
+
+export async function reviewSiteWithAI(doc: SiteDoc): Promise<{ summary: string; issues: ReviewIssue[]; ops: Op[]; willApply: number }> {
+  const messages: Anthropic.Beta.Messages.BetaMessageParam[] = [
+    { role: "user", content: `Plan du site :\n${outline(doc)}\n\nDocument complet :\n${JSON.stringify(doc)}\n\nAnalyse ce site et propose les corrections.` },
+  ];
+  let text = await callClaude({ system: reviewSystem(), messages, effort: "medium", maxTokens: 32000 });
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const parsed = ReviewResponse.safeParse(extractJson(text));
+    if (parsed.success) {
+      // Dry-run : on ne garde que les opérations réellement applicables.
+      const r = applyOps(doc, parsed.data.ops);
+      return { summary: parsed.data.summary, issues: parsed.data.issues, ops: parsed.data.ops, willApply: r.applied };
+    }
+    if (attempt === 1) break;
+    messages.push({ role: "assistant", content: text }, { role: "user", content: `Format invalide. Renvoie uniquement {"summary","issues","ops"}.` });
+    text = await callClaude({ system: reviewSystem(), messages, effort: "medium", maxTokens: 32000 });
+  }
+  throw new AIError("La relecture de l'IA est illisible. Réessayez.", "INVALID_OUTPUT");
+}
+
 /* --------------------------------------------------------------- SEO */
 
 const SeoResponse = z.object({
