@@ -211,6 +211,12 @@ Exemples : "theme/colors/primary" ; "pages/home/sections/<id>/props/title" ; "pa
 Nouvelle section : {"id":"<court unique>","type":…,"variant":…,"props":{…}}. Nouvelle page : {"id","slug","title","inNav":true,"seo":{"title","description","keywords":[],"ogImage":"","noindex":false},"sections":[…]} — pense à la cohérence de la navigation et des liens ("page:slug").
 Une image ne peut être remplacée que par une URL fournie dans le contexte (images disponibles), sinon laisse "" et signale-le dans summary.
 
+COULEUR DE FOND DES SECTIONS. Chaque section a un fond, choisi de deux façons :
+- "tone" = "surface" | "primary" | "dark" (ou absent = fond principal crème).
+- "bg" = une couleur libre en hexadécimal, prioritaire sur tone (ex : {"op":"set","path":"pages/home/sections/<id>/bg","value":"#5E6B4A"}). Le texte reste lisible automatiquement ; tu peux forcer "fg" (hex) si besoin. Les cartes à l'intérieur restent toujours claires et lisibles, quelle que soit la couleur du fond.
+Pour une demande du type "plus coloré" / "utilise toutes les couleurs du logo" : donne aux GRANDES sections des couleurs DIFFÉRENTES de la palette fournie, en les ALTERNANT d'une section à l'autre (jamais deux sections voisines de la même couleur), et répartis les couleurs sur TOUT le site (toutes les pages, pas seulement l'accueil). Garde un fond clair (crème) pour les sections très denses en texte (FAQ, mentions). Mets "bg" sur les sections concernées via des ops ciblées ; ne touche pas au contenu.
+Pour retirer une couleur de fond et revenir au défaut : {"op":"remove","path":"pages/<page>/sections/<id>/bg"}.
+
 ${HONESTY}
 
 ${PROPS_REFERENCE}

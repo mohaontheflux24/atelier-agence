@@ -322,6 +322,20 @@ const custom: Renderer = (c, p) => `<div${c.f("html")}>${s(p.html)}</div>`;
 
 const RENDERERS: Record<string, Renderer> = { hero, about, services, pricing, menu, gallery, features, stats, testimonials, team, hours, contact, cta, faq, booking, quote, zone, text, custom };
 
+/** Luminance perçue d'une couleur hex (#rgb ou #rrggbb), entre 0 (noir) et 1 (blanc). */
+function luminance(hex: string): number {
+  let h = hex.replace("#", "").trim();
+  if (h.length === 3) h = h.split("").map((x) => x + x).join("");
+  if (h.length < 6) return 1;
+  const r = parseInt(h.slice(0, 2), 16), g = parseInt(h.slice(2, 4), 16), b = parseInt(h.slice(4, 6), 16);
+  if ([r, g, b].some(Number.isNaN)) return 1;
+  return (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+}
+/** Choisit un texte lisible sur un fond donné : le texte foncé du thème sur fond clair, sinon le fond clair du thème. */
+function readableOn(bg: string, colors: { text: string; bg: string }): string {
+  return luminance(bg) > 0.6 ? colors.text : colors.bg;
+}
+
 function renderSection(c: Ctx, sec: Section): string {
   if (sec.hidden && c.o.mode !== "editor") return "";
   const r = RENDERERS[sec.type];
@@ -330,9 +344,10 @@ function renderSection(c: Ctx, sec: Section): string {
   const inner = r(c, obj(sec.props), variant, sec);
   if (!inner) return "";
   const anchor = s(obj(sec.props).anchor) || (sec.type === "contact" ? "contact" : sec.type === "booking" ? "reservation" : sec.type === "quote" ? "devis" : sec.type === "menu" ? "carte" : sec.type);
-  const tone = sec.tone && sec.tone !== "default" ? ` tone-${sec.tone}` : "";
+  const toneClass = sec.bg ? " tone-band" : sec.tone && sec.tone !== "default" ? ` tone-${sec.tone}` : "";
+  const style = sec.bg ? ` style="background:${esc(sec.bg)};color:${esc(sec.fg || readableOn(sec.bg, c.doc.theme.colors))};--band:${esc(sec.bg)}"` : "";
   const ed = c.editor ? ` data-section-id="${esc(sec.id)}" data-section-type="${esc(sec.type)}"${sec.hidden ? ' data-hidden="1"' : ""}` : "";
-  return `<section id="${esc(anchor)}" class="sec sec-${sec.type} v-${esc(variant || "default")}${tone} reveal"${ed}>${inner}</section>`;
+  return `<section id="${esc(anchor)}" class="sec sec-${sec.type} v-${esc(variant || "default")}${toneClass} reveal"${style}${ed}>${inner}</section>`;
 }
 
 /* ------------------------------------------------------------------ layout */
@@ -420,6 +435,8 @@ h1{font-size:clamp(2.4rem,6vw,4.6rem)}h2{font-size:clamp(1.9rem,4vw,3rem)}h3{fon
 .wrap{width:100%;max-width:var(--wrap);margin:0 auto;padding:0 clamp(18px,4vw,40px)}.narrow{max-width:820px}.center{text-align:center}.center .actions{justify-content:center}.muted{color:var(--muted)}.small{font-size:.9rem}
 .sec{padding:var(--sp) 0;position:relative}.tone-surface{background:var(--surface)}.tone-primary{background:var(--primary);color:var(--on-primary)}.tone-primary .muted,.tone-primary .lead,.tone-primary .eyebrow{color:inherit;opacity:.85}.tone-primary .btn-primary{background:var(--on-primary);color:var(--primary);border-color:var(--on-primary)}
 .tone-dark{background:var(--text);color:var(--bg)}.tone-dark .muted,.tone-dark .lead{color:inherit;opacity:.75}.tone-dark .card{background:color-mix(in srgb,var(--bg) 7%,transparent);border-color:color-mix(in srgb,var(--bg) 15%,transparent)}.tone-dark .card p{color:inherit;opacity:.8}
+.tone-band .muted,.tone-band .lead,.tone-band .eyebrow{color:inherit;opacity:.85}.tone-band .btn-primary{background:currentColor;color:var(--band);border-color:currentColor}.tone-band .btn-ghost{border-color:currentColor;color:inherit}.tone-band .stats div,.tone-band .svc-num li{border-color:color-mix(in srgb,currentColor 45%,transparent)}.tone-band .num,.tone-band .feat svg,.tone-band .band svg,.tone-band .cinfo svg,.tone-band .badges svg,.tone-band .cols svg{color:inherit}
+.tone-band .card{background:color-mix(in srgb,var(--bg) 84%,#fff);border-color:color-mix(in srgb,#000 8%,transparent);color:var(--text)}.tone-band .card h3{color:var(--text)}.tone-band .card p,.tone-band .card .muted{color:var(--muted);opacity:1}.tone-band .chips li,.tone-band .form-card{background:color-mix(in srgb,var(--bg) 84%,#fff);color:var(--text)}
 .eyebrow{font-size:.78rem;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--accent);margin-bottom:1rem}.lead{font-size:clamp(1.05rem,1.6vw,1.25rem);color:var(--muted);max-width:60ch}.center .lead{margin-left:auto;margin-right:auto}
 .sh{margin-bottom:clamp(28px,4vw,52px);max-width:720px}.center .sh,.sh.center{margin-left:auto;margin-right:auto}
 .btn{display:inline-flex;align-items:center;gap:.5em;padding:.9em 1.5em;border-radius:var(--btn-r);font-weight:600;font-size:.98rem;text-decoration:none;border:1.5px solid transparent;cursor:pointer;transition:transform .2s,background .2s,color .2s,box-shadow .2s;font-family:var(--fb);line-height:1.2}

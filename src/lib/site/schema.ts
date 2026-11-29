@@ -67,6 +67,10 @@ export const SectionSchema = z.object({
   hidden: z.boolean().optional(),
   /** Fond alterné : "default" | "surface" | "primary" | "dark" */
   tone: z.enum(["default", "surface", "primary", "dark"]).optional(),
+  /** Couleur de fond libre (hex) — prioritaire sur tone. Le texte lisible est calculé seul si fg est absent. */
+  bg: Color.optional(),
+  /** Couleur du texte de la section (hex) — facultatif, sinon calculée pour rester lisible sur bg. */
+  fg: Color.optional(),
   props: z.record(z.unknown()),
 });
 export type Section = z.infer<typeof SectionSchema>;
