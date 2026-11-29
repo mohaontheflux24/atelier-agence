@@ -20,6 +20,8 @@ export interface GenerationInput {
   logoUrl?: string;
   photos: { url: string; alt: string }[];
   instructions?: string;
+  /** Style « immersif » (effets au défilement) demandé à la création. */
+  immersive?: boolean;
   /** Template de base éventuel (on garde le thème et la structure) */
   baseDoc?: SiteDoc | null;
 }
@@ -144,13 +146,16 @@ export function generateLocalSite(input: GenerationInput): SiteDoc {
   const menu = isFood ? sec("menu", tier === "starter" ? "classic" : "two-columns", { eyebrow: "La carte", title: "Notre carte", categories: menuCats.length ? menuCats : [{ name: "La carte", items: svc.map((s) => ({ name: s.title, description: s.description, price: s.price, tags: [] })) }], note: "Allergènes : informations disponibles sur demande." }) : null;
   const gallery = sec("gallery", tier === "premium" ? "masonry" : "grid", { eyebrow: "En images", title: isFood ? "Nos plats" : ["artisan", "chauffage", "plomberie", "nettoyage", "garage"].includes(preset.key) ? "Nos réalisations" : "Galerie", images: photos.slice(0, tier === "premium" ? 12 : 6).map((p) => ({ src: p.url, alt: p.alt, caption: "" })) });
   const featuresSec = sec("features", tier === "starter" ? "band" : "grid", { title: "Pourquoi nous choisir", items: features }, "surface");
-  // Section immersive (effet au défilement) : seulement si une image est disponible et hors starter.
-  const showcase = tier !== "starter" && photos.length ? sec("showcase", "scroll", {
+  // Section immersive (effet au défilement).
+  // - En style immersif : toujours présente (même sans photo : l'image sera à déposer ensuite).
+  // - Sinon : seulement si une image est disponible et hors starter.
+  const immersive = !!input.immersive;
+  const showcase = immersive || (tier !== "starter" && photos.length) ? sec("showcase", "scroll", {
     eyebrow: "En détail",
     title: isFood ? "Nos créations de près" : "Notre savoir-faire en détail",
     intro: "",
-    image: photos[0].url,
-    imageAlt: photos[0].alt || name,
+    image: photos[0]?.url ?? "",
+    imageAlt: photos[0]?.alt || name,
     steps: (features.length ? features : preset.features).slice(0, 4).map((f) => ({ title: f.title, text: f.description || "", focus: "" })),
   }) : null;
   const hoursSec = b.hours.length ? sec("hours", "table", { eyebrow: "Horaires", title: "Quand nous trouver", note: "" }) : null;
@@ -177,9 +182,13 @@ export function generateLocalSite(input: GenerationInput): SiteDoc {
   if (maxPages <= 1 || st === "VITRINE_SIMPLE") {
     // Starter : une page, jusqu'à 3 sections principales + en-tête + contact
     const main = isFood ? [menu, about, hoursSec] : [servicesSec, about, tier === "starter" ? null : featuresSec];
-    pages = [page("", "Accueil", [hero, ...main.filter(Boolean).slice(0, 3), booking ?? quoteSec, contactSec])];
+    pages = [page("", "Accueil", [hero, immersive ? showcase : null, ...main.filter(Boolean).slice(0, 3), booking ?? quoteSec, contactSec])];
   } else {
-    const home = page("", "Accueil", [hero, isFood ? menu : servicesSec, featuresSec, showcase, gallery.props.images && (gallery.props.images as unknown[]).length ? gallery : null, testimonials, cta]);
+    const galleryOrNull = gallery.props.images && (gallery.props.images as unknown[]).length ? gallery : null;
+    // En style immersif, la section au défilement passe juste après l'en-tête (plus visible).
+    const home = page("", "Accueil", immersive
+      ? [hero, showcase, isFood ? menu : servicesSec, featuresSec, galleryOrNull, testimonials, cta]
+      : [hero, isFood ? menu : servicesSec, featuresSec, showcase, galleryOrNull, testimonials, cta]);
     const list: Page[] = [home];
     if (isFood) list.push(page("carte", "La carte", [sec("hero", "minimal", { eyebrow: "La carte", title: "Notre carte", subtitle: "", ctaPrimary: primaryCta, ctaSecondary: { label: "", href: "" }, badges: [] }), menu, hoursSec]));
     else list.push(page("services", "Services", [sec("hero", "minimal", { eyebrow: "Prestations", title: "Nos services", subtitle: tagline, ctaPrimary: primaryCta, ctaSecondary: { label: "", href: "" }, badges: [] }), { ...servicesSec, id: newId("ser"), variant: "list" }, pricing, quoteSec, faq]));

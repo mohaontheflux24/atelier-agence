@@ -64,6 +64,7 @@ export function ProjectWizard({ clients, packs, options, templates, vatRate, aiC
   // Mode de saisie des infos : l'agence remplit elle-même, ou on envoie un formulaire au client.
   const [infoMode, setInfoMode] = useState<"manual" | "client">("manual");
   const [templateId, setTemplateId] = useState(templates[0]?.id ?? "");
+  const [immersive, setImmersive] = useState(false);
 
   const pack = packs.find((p) => p.id === packId) ?? null;
   const set = (k: keyof typeof info) => (e: { target: { value: string } }) => setInfo((s) => ({ ...s, [k]: e.target.value }));
@@ -131,7 +132,7 @@ export function ProjectWizard({ clients, packs, options, templates, vatRate, aiC
       }
       if (gen === "none") { toast.success("Projet créé"); router.push(`/projets/${id}`); return; }
       setPhase(gen === "ai" ? "Génération du site par l'IA… (1 à 3 minutes)" : "Génération du site…");
-      const g = await generateSite(id, gen, gen === "template" ? templateId : undefined);
+      const g = await generateSite(id, gen, gen === "template" ? templateId : undefined, immersive);
       if (!g.ok) { toast.error(`Projet créé, mais génération impossible : ${g.message}`); router.push(`/projets/${id}`); return; }
       toast.success(g.message ?? "Site généré");
       router.push(`/createur/${id}`);
@@ -359,6 +360,15 @@ export function ProjectWizard({ clients, packs, options, templates, vatRate, aiC
                   </Choice>
                   <Choice on={gen === "none"} onClick={() => setGen("none")} icon={<Clock className="h-4 w-4" />} title="Plus tard" desc="Créer le dossier maintenant (ex : en attendant le formulaire de collecte)." />
                 </div>
+                {(gen === "ai" || gen === "local") && (
+                  <div className="mt-5 border-t border-line-2 pt-4">
+                    <div className="mb-2 text-[13px] font-medium">Style du site</div>
+                    <div className="grid gap-2.5 sm:grid-cols-2">
+                      <Choice on={!immersive} onClick={() => setImmersive(false)} icon={<Wand2 className="h-4 w-4" />} title="Classique" desc="Sections nettes et lisibles, mise en page professionnelle habituelle." />
+                      <Choice on={immersive} onClick={() => setImmersive(true)} icon={<Sparkles className="h-4 w-4" />} title="Immersif (au défilement)" desc="Effets premium : en descendant, les images restent fixes et zooment sur chaque point fort. À accompagner de belles photos." />
+                    </div>
+                  </div>
+                )}
               </Step>
             )}
 

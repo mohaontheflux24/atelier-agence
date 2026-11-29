@@ -170,9 +170,13 @@ export async function generateSiteWithAI(input: GenerationInput): Promise<SiteDo
     instructions_agence: input.instructions || "",
     structure_template_base: input.baseDoc ? outline(input.baseDoc) : null,
     theme_template_base: input.baseDoc?.theme ?? null,
+    style_demande: input.immersive ? "IMMERSIF" : "classique",
   };
+  const immersiveNote = input.immersive
+    ? `\n\nSTYLE DEMANDÉ : IMMERSIF (effets au défilement). Conçois un site orienté « scrollytelling » : place au moins DEUX sections de type "showcase" (variante "scroll") aux moments forts (présentation du savoir-faire, mise en avant d'une réalisation/produit), avec 3 à 5 étapes chacune — l'image y reste fixe et zoome sur chaque point au défilement. Utilise les images fournies ; s'il en manque, laisse "image":"" (l'agence la déposera ensuite) mais garde la structure immersive. Grands visuels, en-tête ample, rythme aéré.`
+    : "";
   const messages: Anthropic.Beta.Messages.BetaMessageParam[] = [
-    { role: "user", content: `Crée le site de ce client.\n\n${JSON.stringify(payload, null, 2)}` },
+    { role: "user", content: `Crée le site de ce client.\n\n${JSON.stringify(payload, null, 2)}${immersiveNote}` },
   ];
   let text = await callClaude({ system: generationSystem(), messages, effort: "high", maxTokens: 64000 });
   for (let attempt = 0; attempt < 2; attempt++) {

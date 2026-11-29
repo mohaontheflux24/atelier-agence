@@ -17,7 +17,7 @@ import { buildImagePrompt, getImageProvider, type ImageSize } from "@/lib/images
 
 const MAX_VERSIONS = 120;
 
-async function generationInput(projectId: string, baseDoc?: SiteDoc | null): Promise<GenerationInput> {
+async function generationInput(projectId: string, baseDoc?: SiteDoc | null, immersive = false): Promise<GenerationInput> {
   const p = await db.project.findUniqueOrThrow({ where: { id: projectId }, include: { client: true, pack: true, options: true, assets: true } });
   const brief = parseBrief(p.brief);
   const logo = p.assets.find((a) => a.id === brief.logoAssetId) ?? p.assets.find((a) => a.kind === "LOGO");
@@ -32,6 +32,7 @@ async function generationInput(projectId: string, baseDoc?: SiteDoc | null): Pro
     logoUrl: logo ? fileUrl(logo.path) : "",
     photos,
     instructions: brief.instructions,
+    immersive,
     baseDoc: baseDoc ?? null,
   };
 }
@@ -47,7 +48,7 @@ async function saveDoc(projectId: string, doc: SiteDoc, label: string, source: s
   return site;
 }
 
-export async function generateSite(projectId: string, mode: "ai" | "local" | "template", templateId?: string): Promise<ActionResult> {
+export async function generateSite(projectId: string, mode: "ai" | "local" | "template", templateId?: string, immersive?: boolean): Promise<ActionResult> {
   return run(async () => {
     await assertAdmin();
     let base: SiteDoc | null = null;
@@ -58,7 +59,7 @@ export async function generateSite(projectId: string, mode: "ai" | "local" | "te
       if (!parsed.success) return { ok: false, message: "Template invalide" };
       base = parsed.data;
     }
-    const input = await generationInput(projectId, base);
+    const input = await generationInput(projectId, base, !!immersive);
     const useAI = mode === "ai" || (mode === "template" && aiStatus().configured);
     if (mode === "ai" && !aiStatus().configured) return { ok: false, message: "IA non configurée : ajoutez ANTHROPIC_API_KEY." };
     let doc = useAI ? await generateSiteWithAI(input) : generateLocalSite(input);

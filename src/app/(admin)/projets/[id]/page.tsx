@@ -108,6 +108,7 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
                   <div className="flex flex-wrap gap-2 text-[13px]">
                     <ActionButton size="sm" variant="accent" action={generateSite.bind(null, p.id, "ai")} confirm={{ title: "Régénérer le site avec l'IA ?", body: "Le site actuel sera remplacé. L'ancienne version reste récupérable dans l'historique de l'éditeur.", confirmLabel: "Régénérer (IA)" }} successMessage="Site régénéré"><Wand2 className="h-3.5 w-3.5" />Régénérer (IA)</ActionButton>
                     <ActionButton size="sm" action={generateSite.bind(null, p.id, "local")} confirm={{ title: "Régénérer avec le générateur structuré ?", body: "Reconstruit un site propre et coloré à partir des infos du projet. Le site actuel sera remplacé ; l'ancienne version reste dans l'historique de l'éditeur.", confirmLabel: "Régénérer" }} successMessage="Site régénéré">Générateur structuré</ActionButton>
+                    <ActionButton size="sm" action={generateSite.bind(null, p.id, "local", undefined, true)} confirm={{ title: "Régénérer en style immersif ?", body: "Reconstruit le site avec des sections immersives (effet de zoom au défilement). Ajoutez de belles photos au projet pour un meilleur rendu. L'ancienne version reste dans l'historique.", confirmLabel: "Régénérer en immersif" }} successMessage="Site régénéré (immersif)"><Wand2 className="h-3.5 w-3.5" />Immersif</ActionButton>
                   </div>
                 </div>
               </Panel>
