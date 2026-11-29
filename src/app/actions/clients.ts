@@ -6,6 +6,7 @@ import { assertAdmin } from "@/lib/auth";
 import { fd, run } from "@/lib/action";
 import { logActivity } from "@/lib/activity";
 import { saveUpload, deleteStored } from "@/lib/storage";
+import { createIntakeProject } from "@/lib/intake/create";
 
 const ClientInput = z.object({
   firstName: z.string().max(80),
@@ -42,6 +43,13 @@ export async function createClient(form: FormData) {
     const c = await db.client.create({ data: { ...data, logoPath: stored?.path ?? null } });
     await logActivity("CLIENT_CREATED", `Nouveau client : ${c.company}`, { clientId: c.id });
     revalidatePath("/clients");
+    if (fd(form).b("withIntake")) {
+      const p = await createIntakeProject(db, c);
+      await db.client.update({ where: { id: c.id }, data: { status: "ACTIVE" } });
+      await logActivity("INTAKE_SENT", `Formulaire de collecte créé pour ${c.company}`, { clientId: c.id, projectId: p.id });
+      revalidatePath("/projets");
+      return { ok: true, message: "Client créé — formulaire de collecte prêt à envoyer", redirect: `/projets/${p.id}?tab=collecte`, data: { id: c.id, company: c.company } };
+    }
     return { ok: true, message: "Client créé", redirect: fd(form).s("stay") ? undefined : `/clients/${c.id}`, data: { id: c.id, company: c.company } };
   });
 }

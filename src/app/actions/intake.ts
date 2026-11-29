@@ -6,6 +6,7 @@ import { fd, run } from "@/lib/action";
 import { logActivity } from "@/lib/activity";
 import { token } from "@/lib/utils";
 import { buildQuestions, mergeAnswersIntoBrief, type IntakeAnswers, type IntakeQuestion } from "@/lib/intake/questions";
+import { createIntakeProject } from "@/lib/intake/create";
 import { parseBrief } from "@/lib/brief";
 import { saveUpload } from "@/lib/storage";
 
@@ -88,15 +89,7 @@ export async function startIntakeForClient(clientId: string) {
   return run(async () => {
     await assertAdmin();
     const c = await db.client.findUniqueOrThrow({ where: { id: clientId } });
-    const sector = c.sector || "";
-    const { sectorKey, title, questions } = buildQuestions(sector);
-    const p = await db.project.create({
-      data: {
-        name: `Site ${c.company}`, clientId, sector, siteType: "VITRINE_MULTI", status: "INFO_PENDING", brief: {}, siteName: c.company,
-        tasks: { create: [{ title: "Récupérer les informations (formulaire client)" }, { title: "Préparer le devis" }, { title: "Générer le site" }] },
-      },
-    });
-    await db.intakeForm.create({ data: { projectId: p.id, token: token(), title, sectorKey, questions: questions as object[], answers: {}, expiresAt: new Date(Date.now() + 30 * 86400000) } });
+    const p = await createIntakeProject(db, c);
     if (c.status === "PROSPECT") await db.client.update({ where: { id: clientId }, data: { status: "ACTIVE" } });
     await logActivity("INTAKE_SENT", `Formulaire de collecte créé pour ${c.company}`, { clientId, projectId: p.id });
     revalidatePath("/projets");

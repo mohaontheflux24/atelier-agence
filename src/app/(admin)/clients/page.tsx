@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { ActionForm, SubmitButton } from "@/components/ui/action-form";
 import { ClientFields } from "@/components/forms/client-form";
+import { Toggle } from "@/components/ui/fields";
 import { createClient } from "@/app/actions/clients";
 import { euros } from "@/lib/money";
 import { fmtDate, clientDisplayName } from "@/lib/utils";
@@ -40,6 +41,9 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
           <Modal size="lg" title="Nouveau client" trigger={<Button variant="primary"><Plus className="h-4 w-4" />Nouveau client</Button>}>
             <ActionForm action={createClient}>
               <ClientFields />
+              <div className="mt-5 rounded-lg border border-line bg-canvas p-3">
+                <Toggle name="withIntake" label="Créer aussi un formulaire de collecte" hint="Un lien à envoyer au client pour qu'il remplisse ses infos, logo et photos. Vous arriverez sur l'onglet Collecte." />
+              </div>
               <div className="mt-6 flex justify-end"><SubmitButton>Créer le client</SubmitButton></div>
             </ActionForm>
           </Modal>
