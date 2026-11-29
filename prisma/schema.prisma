@@ -483,3 +483,12 @@ model FormSubmission {
 
   @@index([projectId, createdAt])
 }
+
+/// Fichiers (logos, photos, images IA, PDF) stockés en base — utilisé en ligne quand aucun stockage objet n'est configuré.
+model StoredBlob {
+  id        String   @id
+  mime      String
+  data      Bytes
+  size      Int      @default(0)
+  createdAt DateTime @default(now())
+}
