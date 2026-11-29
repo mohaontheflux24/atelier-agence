@@ -17,6 +17,8 @@ export interface SectorPreset {
   keywords: string[];
   features: { title: string; description: string; icon: string }[];
   faq: { q: string; a: string }[];
+  /** Couleurs de fond alternées des sections (hex). Si défini, les sites de ce secteur sont colorés automatiquement. */
+  palette?: string[];
 }
 
 const T = (style: SiteStyle, colors: Theme["colors"], heading: string, body: string, extra: Partial<Theme> = {}): Theme => ({
@@ -157,6 +159,22 @@ export const PRESETS: SectorPreset[] = [
     faq: [{ q: "Combien de temps tient une pose ?", a: "La tenue dépend de la technique, demandez conseil." }],
   },
   {
+    key: "decoration", label: "Décoration / Architecture d'intérieur", schemaType: "HomeAndConstructionBusiness", icon: "sparkles",
+    direction: "Univers chaleureux, créatif et coloré pour un décorateur / architecte d'intérieur (y compris chambres et espaces d'enfants). Fond crème doux, grandes images aux coins arrondis, formes douces, police ronde et joyeuse. Multicolore : chaque grande section a sa propre couleur de fond (terracotta, vert olive, bleu cobalt, rose poudré) avec un texte toujours lisible et des cartes claires. Jaune moutarde en petites touches (icônes, détails). Ton bienveillant et rassurant pour les parents, qui fait rêver.",
+    theme: T("fresh", { bg: "#F5EFE4", surface: "#FBF6EC", text: "#2E3A33", muted: "#6E7B6F", primary: "#C0532E", onPrimary: "#FBF6EC", accent: "#E0A020", border: "#E7DECF" }, "Nunito", "Nunito", { radius: "lg", buttonStyle: "pill" }),
+    heroVariant: "split", servicesVariant: "cards", keywords: ["décoratrice d'intérieur", "architecte d'intérieur", "décoration chambre enfant", "aménagement intérieur"],
+    palette: ["#D98BA0", "#5E6B4A", "#2B4CA8", "#C0532E"],
+    features: [
+      { title: "Sur mesure", description: "Chaque projet est pensé pour vous et votre enfant.", icon: "sparkles" },
+      { title: "De l'idée à la pose", description: "Conception, décoration et réalisation complètes.", icon: "brush" },
+      { title: "Des espaces qui grandissent", description: "Des aménagements durables et évolutifs.", icon: "heart" },
+    ],
+    faq: [
+      { q: "Comment se passe un premier rendez-vous ?", a: "On échange sur vos envies, celles de votre enfant et les contraintes de la pièce, puis je vous propose une direction." },
+      { q: "Intervenez-vous pour la pose ?", a: "Oui, de la conception jusqu'à la pose du dernier détail, selon la formule choisie." },
+    ],
+  },
+  {
     key: "immobilier", label: "Immobilier", schemaType: "RealEstateAgent", icon: "key",
     direction: "Haut de gamme et rassurant : bleu nuit ou vert profond, blanc cassé, serif élégante, grandes photos d'intérieurs, chiffres clés réels, estimation gratuite.",
     theme: T("editorial", { bg: "#FAFAF8", surface: "#F0EFEA", text: "#14213D", muted: "#5F6675", primary: "#14213D", onPrimary: "#FFFFFF", accent: "#B08D57", border: "#E2E0D8" }, "Playfair Display", "Inter", { radius: "sm" }),
@@ -251,6 +269,7 @@ export function findPreset(sector: string): SectorPreset {
   const guesses: [RegExp, string][] = [
     [/barb/, "barber"], [/coiff|capill/, "coiffure"], [/resto|restaur|brasserie|bistro|pizz|traiteur|crêp|creper/, "restaurant"],
     [/snack|kebab|sandwich|boulang|pâtiss|patiss|café|coffee/, "snack"], [/burger|tacos|fast|street/, "fastfood"],
+    [/décor|decor|intérieur|interieur|aménag|amenag|home.?stag|architecte|chambre enfant|déco enfant/, "decoration"],
     [/chauff|chaudi|clim|pompe à chaleur|\bpac\b|climatis|géotherm|geotherm/, "chauffage"], [/plomb|sanitaire/, "plomberie"], [/garage|méca|meca|auto|carross|pneu/, "garage"],
     [/nettoy|ménage|menage|propret/, "nettoyage"], [/esth|beaut|spa|massage|institut/, "esthetique"], [/ongl|nail|manucur/, "onglerie"],
     [/immo|agence immo/, "immobilier"], [/sport|fitness|gym|muscu|coach|crossfit|yoga|pilates/, "fitness"],

@@ -24,6 +24,32 @@ export interface GenerationInput {
   baseDoc?: SiteDoc | null;
 }
 
+/**
+ * Répartit automatiquement les couleurs de fond (palette du secteur) sur les grandes
+ * sections, en alternant pour un rendu réellement multicolore. Le texte reste lisible
+ * (calcul auto au rendu) et les cartes restent claires. Sans effet si pas de palette.
+ */
+export function colorizeDoc(doc: SiteDoc, palette?: string[]): SiteDoc {
+  if (!palette || palette.length === 0) return doc;
+  const skip = new Set(["hero", "text", "custom"]);
+  let k = 0;
+  for (const page of doc.pages) {
+    if (page.seo?.noindex) continue; // mentions légales : fond neutre
+    let prev = "";
+    for (const s of page.sections) {
+      if (s.hidden || skip.has(s.type)) continue;
+      let color = palette[k % palette.length];
+      if (color === prev && palette.length > 1) { k++; color = palette[k % palette.length]; }
+      s.bg = color;
+      delete s.tone;
+      delete s.fg;
+      prev = color;
+      k++;
+    }
+  }
+  return doc;
+}
+
 const sec = (type: Section["type"], variant: string, props: Record<string, unknown>, tone?: Section["tone"]): Section => ({
   id: newId(type.slice(0, 3)),
   type,
@@ -159,7 +185,7 @@ export function generateLocalSite(input: GenerationInput): SiteDoc {
   }
   pages.push({ id: newId("p"), slug: "mentions-legales", title: "Mentions légales", inNav: false, seo: { ...seoBase("Mentions légales"), noindex: true }, sections: [sec("text", "narrow", { title: "Mentions légales", body: `${name}\n\nÉditeur du site : à compléter (raison sociale, SIRET, adresse, directeur de la publication).\n\nHébergeur : à compléter.\n\nDonnées personnelles : les informations envoyées via les formulaires servent uniquement à répondre à votre demande.` })] });
 
-  return fixAnchors({
+  return colorizeDoc(fixAnchors({
     version: 1,
     meta: {
       businessName: name, sector: preset.label, lang: "fr", tagline,
@@ -171,5 +197,5 @@ export function generateLocalSite(input: GenerationInput): SiteDoc {
     footer: { text: tagline, showHours: true },
     floating: { call: !!b.phone, whatsapp: wantsWa && !!(b.whatsapp || b.phone) },
     pages,
-  });
+  }), input.baseDoc ? undefined : preset.palette);
 }
