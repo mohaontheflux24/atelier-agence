@@ -62,7 +62,23 @@ export async function generateSite(projectId: string, mode: "ai" | "local" | "te
     const useAI = mode === "ai" || (mode === "template" && aiStatus().configured);
     if (mode === "ai" && !aiStatus().configured) return { ok: false, message: "IA non configurée : ajoutez ANTHROPIC_API_KEY." };
     let doc = useAI ? await generateSiteWithAI(input) : generateLocalSite(input);
-    if (useAI && !base) doc = colorizeDoc(doc, findPreset(input.sector).palette);
+    if (useAI && !base) {
+      const preset = findPreset(input.sector);
+      // Pour les secteurs à palette (ex. décoration), on impose la base de thème (texte foncé,
+      // fonds clairs/crème, couleurs de marque) pour éviter les choix peu lisibles de l'IA,
+      // puis on répartit les couleurs de fond sur les sections.
+      if (preset.palette) {
+        doc.theme = {
+          ...doc.theme,
+          style: preset.theme.style,
+          colors: { ...preset.theme.colors },
+          fonts: { ...preset.theme.fonts },
+          radius: preset.theme.radius,
+          buttonStyle: preset.theme.buttonStyle,
+        };
+      }
+      doc = colorizeDoc(doc, preset.palette);
+    }
     const label = useAI ? (base ? "Génération IA depuis template" : "Génération IA") : base ? "Généré depuis template (sans IA)" : "Généré (structuré, sans IA)";
     await saveDoc(projectId, doc, label, base ? "TEMPLATE" : "AI_GENERATION");
     const p = await db.project.update({ where: { id: projectId }, data: { status: "IN_CREATION" } });

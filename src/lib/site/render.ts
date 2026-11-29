@@ -345,7 +345,11 @@ function renderSection(c: Ctx, sec: Section): string {
   if (!inner) return "";
   const anchor = s(obj(sec.props).anchor) || (sec.type === "contact" ? "contact" : sec.type === "booking" ? "reservation" : sec.type === "quote" ? "devis" : sec.type === "menu" ? "carte" : sec.type);
   const toneClass = sec.bg ? " tone-band" : sec.tone && sec.tone !== "default" ? ` tone-${sec.tone}` : "";
-  const style = sec.bg ? ` style="background:${esc(sec.bg)};color:${esc(sec.fg || readableOn(sec.bg, c.doc.theme.colors))};--band:${esc(sec.bg)}"` : "";
+  let style = "";
+  if (sec.bg) {
+    const fg = sec.fg || readableOn(sec.bg, c.doc.theme.colors);
+    style = ` style="background:${esc(sec.bg)};color:${esc(fg)};--band:${esc(sec.bg)};--fg:${esc(fg)}"`;
+  }
   const ed = c.editor ? ` data-section-id="${esc(sec.id)}" data-section-type="${esc(sec.type)}"${sec.hidden ? ' data-hidden="1"' : ""}` : "";
   return `<section id="${esc(anchor)}" class="sec sec-${sec.type} v-${esc(variant || "default")}${toneClass} reveal"${style}${ed}>${inner}</section>`;
 }
@@ -435,7 +439,7 @@ h1{font-size:clamp(2.4rem,6vw,4.6rem)}h2{font-size:clamp(1.9rem,4vw,3rem)}h3{fon
 .wrap{width:100%;max-width:var(--wrap);margin:0 auto;padding:0 clamp(18px,4vw,40px)}.narrow{max-width:820px}.center{text-align:center}.center .actions{justify-content:center}.muted{color:var(--muted)}.small{font-size:.9rem}
 .sec{padding:var(--sp) 0;position:relative}.tone-surface{background:var(--surface)}.tone-primary{background:var(--primary);color:var(--on-primary)}.tone-primary .muted,.tone-primary .lead,.tone-primary .eyebrow{color:inherit;opacity:.85}.tone-primary .btn-primary{background:var(--on-primary);color:var(--primary);border-color:var(--on-primary)}
 .tone-dark{background:var(--text);color:var(--bg)}.tone-dark .muted,.tone-dark .lead{color:inherit;opacity:.75}.tone-dark .card{background:color-mix(in srgb,var(--bg) 7%,transparent);border-color:color-mix(in srgb,var(--bg) 15%,transparent)}.tone-dark .card p{color:inherit;opacity:.8}
-.tone-band .muted,.tone-band .lead,.tone-band .eyebrow{color:inherit;opacity:.85}.tone-band .btn-primary{background:currentColor;color:var(--band);border-color:currentColor}.tone-band .btn-ghost{border-color:currentColor;color:inherit}.tone-band .stats div,.tone-band .svc-num li{border-color:color-mix(in srgb,currentColor 45%,transparent)}.tone-band .num,.tone-band .feat svg,.tone-band .band svg,.tone-band .cinfo svg,.tone-band .badges svg,.tone-band .cols svg{color:inherit}
+.tone-band .muted,.tone-band .lead,.tone-band .eyebrow{color:inherit;opacity:.85}.tone-band .btn-primary{background:var(--fg);color:var(--band);border-color:var(--fg)}.tone-band .btn-primary:hover{opacity:.9}.tone-band .btn-ghost{background:transparent;border-color:var(--fg);color:var(--fg)}.tone-band .btn-ghost:hover{background:color-mix(in srgb,var(--fg) 14%,transparent)}.tone-band .stats div,.tone-band .svc-num li{border-color:color-mix(in srgb,currentColor 45%,transparent)}.tone-band .num,.tone-band .feat svg,.tone-band .band svg,.tone-band .cinfo svg,.tone-band .badges svg,.tone-band .cols svg{color:inherit}
 .tone-band .card{background:color-mix(in srgb,var(--bg) 84%,#fff);border-color:color-mix(in srgb,#000 8%,transparent);color:var(--text)}.tone-band .card h3{color:var(--text)}.tone-band .card p,.tone-band .card .muted{color:var(--muted);opacity:1}.tone-band .chips li,.tone-band .form-card{background:color-mix(in srgb,var(--bg) 84%,#fff);color:var(--text)}
 .eyebrow{font-size:.78rem;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--accent);margin-bottom:1rem}.lead{font-size:clamp(1.05rem,1.6vw,1.25rem);color:var(--muted);max-width:60ch}.center .lead{margin-left:auto;margin-right:auto}
 .sh{margin-bottom:clamp(28px,4vw,52px);max-width:720px}.center .sh,.sh.center{margin-left:auto;margin-right:auto}
