@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Pencil, Plus, Trash2, Phone, Mail, MapPin, Globe } from "lucide-react";
+import { Pencil, Plus, Trash2, Phone, Mail, MapPin, Globe, Link2 } from "lucide-react";
 import { db } from "@/lib/db";
 import { clientStatus, projectStatus, quoteStatus } from "@/lib/constants";
 import { PageHeader, Panel, KV, EmptyState } from "@/components/ui/page";
@@ -10,6 +10,7 @@ import { Modal } from "@/components/ui/modal";
 import { ActionForm, ActionButton, SubmitButton } from "@/components/ui/action-form";
 import { ClientFields } from "@/components/forms/client-form";
 import { deleteClient, updateClient } from "@/app/actions/clients";
+import { startIntakeForClient } from "@/app/actions/intake";
 import { euros } from "@/lib/money";
 import { asRecord, clientDisplayName, fmtDate, relTime } from "@/lib/utils";
 import { getSettings, projectTotals } from "@/lib/queries";
@@ -51,6 +52,7 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
               </ActionForm>
             </Modal>
             <ActionButton size="md" variant="danger" action={deleteClient.bind(null, c.id)} confirm={{ title: `Supprimer ${c.company} ?`, body: "Tous ses projets, devis, sites et historiques seront supprimés définitivement.", confirmLabel: "Supprimer", danger: true }}><Trash2 className="h-3.5 w-3.5" />Supprimer</ActionButton>
+            <ActionButton size="md" action={startIntakeForClient.bind(null, c.id)}><Link2 className="h-3.5 w-3.5" />Formulaire de collecte</ActionButton>
             <LinkButton variant="primary" href={`/projets/nouveau?client=${c.id}`}><Plus className="h-4 w-4" />Nouveau projet</LinkButton>
           </>
         }

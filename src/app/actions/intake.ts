@@ -82,3 +82,25 @@ export async function submitIntake(tok: string, form: FormData) {
     return { ok: true, message: "Merci ! Vos informations ont bien été envoyées." };
   });
 }
+
+/** Depuis la fiche client : crée un projet minimal + son formulaire de collecte, et renvoie vers l'onglet Collecte. */
+export async function startIntakeForClient(clientId: string) {
+  return run(async () => {
+    await assertAdmin();
+    const c = await db.client.findUniqueOrThrow({ where: { id: clientId } });
+    const sector = c.sector || "";
+    const { sectorKey, title, questions } = buildQuestions(sector);
+    const p = await db.project.create({
+      data: {
+        name: `Site ${c.company}`, clientId, sector, siteType: "VITRINE_MULTI", status: "INFO_PENDING", brief: {}, siteName: c.company,
+        tasks: { create: [{ title: "Récupérer les informations (formulaire client)" }, { title: "Préparer le devis" }, { title: "Générer le site" }] },
+      },
+    });
+    await db.intakeForm.create({ data: { projectId: p.id, token: token(), title, sectorKey, questions: questions as object[], answers: {}, expiresAt: new Date(Date.now() + 30 * 86400000) } });
+    if (c.status === "PROSPECT") await db.client.update({ where: { id: clientId }, data: { status: "ACTIVE" } });
+    await logActivity("INTAKE_SENT", `Formulaire de collecte créé pour ${c.company}`, { clientId, projectId: p.id });
+    revalidatePath("/projets");
+    revalidatePath(`/clients/${clientId}`);
+    return { ok: true, message: "Formulaire de collecte créé", redirect: `/projets/${p.id}?tab=collecte` };
+  });
+}
