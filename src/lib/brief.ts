@@ -28,6 +28,11 @@ export const BriefSchema = z.object({
   logoAssetId: z.string().default(""),
   photoAssetIds: z.array(z.string()).default([]),
   bookingUrl: z.string().default(""),
+  // Infos légales (Belgique) — facultatives, pour les mentions légales / RGPD.
+  legalForm: z.string().default(""),      // ex : SRL, SA, indépendant en personne physique
+  companyNumber: z.string().default(""),  // n° d'entreprise (BCE), ex : 0123.456.789
+  vatNumber: z.string().default(""),      // n° TVA, ex : BE0123.456.789
+  legalRep: z.string().default(""),       // responsable de la publication
 });
 export type Brief = z.infer<typeof BriefSchema>;
 

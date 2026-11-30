@@ -10,6 +10,7 @@ import { asArray } from "@/lib/utils";
 import { fileUrl, readStored, saveBuffer } from "@/lib/storage";
 import { generateLocalSite, colorizeDoc, type GenerationInput } from "@/lib/site/generate-local";
 import { findPreset } from "@/lib/site/presets";
+import { ensureLegalPages } from "@/lib/site/legal";
 import { safeParseSiteDoc, type SiteDoc } from "@/lib/site/schema";
 import { aiStatus, editSiteWithAI, generateSiteWithAI, analyzeSeoWithAI, writeTextWithAI, reviewSiteWithAI, type ReviewIssue } from "@/lib/ai/claude";
 import { applyOps, type Op } from "@/lib/site/patch";
@@ -79,6 +80,15 @@ export async function generateSite(projectId: string, mode: "ai" | "local" | "te
         };
       }
       doc = colorizeDoc(doc, preset.palette);
+    }
+    if (!base) {
+      const settings = await db.settings.findUnique({ where: { id: "default" } });
+      doc = ensureLegalPages(doc, input.brief, {
+        agencyName: settings?.agencyName || "Mon Agence Web",
+        legalName: settings?.legalName || "",
+        website: settings?.website || "",
+        email: settings?.email || "",
+      });
     }
     const label = useAI ? (base ? "Génération IA depuis template" : "Génération IA") : base ? "Généré depuis template (sans IA)" : "Généré (structuré, sans IA)";
     await saveDoc(projectId, doc, label, base ? "TEMPLATE" : "AI_GENERATION");
