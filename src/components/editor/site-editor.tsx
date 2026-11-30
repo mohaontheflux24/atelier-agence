@@ -17,7 +17,7 @@ import { aiEditSite, saveSiteDoc, listVersions, restoreVersion, saveAsTemplate, 
 
 type ReviewIssue = { title: string; detail: string; severity: "haute" | "moyenne" | "basse" };
 import { aiEditTemplate, saveTemplateDoc } from "@/app/actions/templates";
-import { uploadAssets } from "@/app/actions/projects";
+import { uploadAssets, deleteAsset } from "@/app/actions/projects";
 
 type Asset = { id: string; url: string; alt: string; kind: string };
 type Device = "desktop" | "tablet" | "mobile";
@@ -493,10 +493,15 @@ function ImagesPanel({ kind, projectId, assets, setAssets, imagesConfigured, onU
       </div>
       <div className="grid grid-cols-2 gap-2">
         {assets.map((a) => (
-          <button key={a.id} onClick={() => onUse ? onUse(a.url) : navigator.clipboard.writeText(a.url).then(() => toast.info("URL copiée"))} className="group relative aspect-[4/3] overflow-hidden rounded-lg border border-line bg-canvas" title={a.alt}>
-            <img src={a.url} alt={a.alt} className={cn("h-full w-full", a.kind === "LOGO" ? "object-contain p-2" : "object-cover")} />
-            <span className="absolute left-1 top-1 rounded bg-black/55 px-1 text-[9.5px] text-white">{a.kind === "GENERATED" ? "IA" : a.kind === "LOGO" ? "Logo" : "Photo"}</span>
-          </button>
+          <div key={a.id} className="group relative aspect-[4/3] overflow-hidden rounded-lg border border-line bg-canvas" title={a.alt}>
+            <button type="button" onClick={() => onUse ? onUse(a.url) : navigator.clipboard.writeText(a.url).then(() => toast.info("URL copiée"))} className="block h-full w-full">
+              <img src={a.url} alt={a.alt} className={cn("h-full w-full", a.kind === "LOGO" ? "object-contain p-2" : "object-cover")} />
+            </button>
+            <span className="pointer-events-none absolute left-1 top-1 rounded bg-black/55 px-1 text-[9.5px] text-white">{a.kind === "GENERATED" ? "IA" : a.kind === "LOGO" ? "Logo" : "Photo"}</span>
+            {kind === "site" && (
+              <button type="button" title="Supprimer cette image" aria-label="Supprimer cette image" disabled={pending} onClick={() => { if (!window.confirm("Supprimer cette image ? Elle sera retirée du projet (et des sections qui l'utilisent, à régénérer si besoin).")) return; start(async () => { const r = await deleteAsset(a.id); if (r.ok) { setAssets(assets.filter((x) => x.id !== a.id)); toast.success("Image supprimée"); } else toast.error(r.message); }); }} className="absolute right-1 top-1 inline-flex h-6 w-6 items-center justify-center rounded-md bg-black/55 text-white opacity-0 transition-opacity hover:bg-danger group-hover:opacity-100 disabled:opacity-50"><Trash2 className="h-3.5 w-3.5" /></button>
+            )}
+          </div>
         ))}
       </div>
       {!assets.length && <p className="text-[12px] text-mute">Aucune image. Téléversez les photos du client ou demandez-les via le formulaire de collecte.</p>}
