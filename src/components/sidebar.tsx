@@ -8,6 +8,7 @@ import {
 import { cn } from "@/lib/utils";
 import { logout } from "@/app/actions/auth";
 import { useRouter } from "next/navigation";
+import { ThemeToggle } from "@/components/ui/theme-toggle";
 
 const NAV: { group?: string; items: { href: string; label: string; icon: typeof LayoutDashboard; exact?: boolean }[] }[] = [
   { items: [
@@ -76,9 +77,12 @@ export function Sidebar({ userName, agencyName }: { userName: string; agencyName
           <div className="min-w-0">
             <div className="truncate text-[12.5px] font-medium">{userName}</div>
           </div>
-          <button title="Se déconnecter" aria-label="Se déconnecter" className="rounded-md p-1.5 text-mute hover:bg-[#ecebe7] hover:text-ink" onClick={async () => { const r = await logout(); router.push(r.redirect); router.refresh(); }}>
-            <LogOut className="h-3.5 w-3.5" />
-          </button>
+          <div className="flex items-center gap-1.5">
+            <ThemeToggle />
+            <button title="Se déconnecter" aria-label="Se déconnecter" className="rounded-md p-1.5 text-mute hover:bg-[#ecebe7] hover:text-ink" onClick={async () => { const r = await logout(); router.push(r.redirect); router.refresh(); }}>
+              <LogOut className="h-3.5 w-3.5" />
+            </button>
+          </div>
         </div>
       </div>
     </div>

@@ -62,3 +62,48 @@ select.field { appearance: none; background-image: url("data:image/svg+xml,%3Csv
 }
 
 .prose-ui p { margin: 0 0 0.6em; }
+
+/* ---------------------------------------------------------- Thème sombre */
+html[data-theme="dark"] {
+  --color-canvas: #161719;
+  --color-panel: #1f2125;
+  --color-ink: #ededee;
+  --color-ink-2: #c6c7cb;
+  --color-mute: #9597a0;
+  --color-faint: #6a6c74;
+  --color-line: #313338;
+  --color-line-2: #2a2c31;
+  --color-hover: #282a2f;
+  --color-accent: #45a98a;
+  --color-accent-2: #52bb99;
+  --color-accent-soft: #1d2a26;
+  --color-gold: #cda75a;
+  --color-warn: #d49a34;
+  --color-warn-soft: #2d2719;
+  --color-danger: #e5675c;
+  --color-danger-soft: #2d1c1b;
+  --color-info: #5f8cf0;
+  --color-info-soft: #1b2437;
+  --color-success: #3fa57f;
+  --color-success-soft: #152620;
+  --shadow-pop: 0 1px 2px rgb(0 0 0 / 0.4), 0 12px 32px -12px rgb(0 0 0 / 0.6);
+  color-scheme: dark;
+}
+/* Surfaces définies en clair « en dur » : on les adapte au sombre. */
+html[data-theme="dark"] .bg-white { background-color: var(--color-panel); }
+html[data-theme="dark"] .bg-ink { background-color: #2c2e34; }
+html[data-theme="dark"] .hover\:bg-black:hover { background-color: #000; }
+html[data-theme="dark"] .field { background: var(--color-panel); }
+html[data-theme="dark"] .field:hover { border-color: #44474d; }
+html[data-theme="dark"] .tbl tbody tr:hover { background: var(--color-hover); }
+html[data-theme="dark"] .bg-\[\#f1f0ed\],
+html[data-theme="dark"] .bg-\[\#f0efec\],
+html[data-theme="dark"] .bg-\[\#fbfbfa\],
+html[data-theme="dark"] .bg-\[\#fafaf8\],
+html[data-theme="dark"] .bg-\[\#efeeea\],
+html[data-theme="dark"] .bg-\[\#e9e8e4\],
+html[data-theme="dark"] .bg-\[\#ecebe7\],
+html[data-theme="dark"] .bg-\[\#dcdbd6\] { background-color: #202227; }
+html[data-theme="dark"] .hover\:bg-\[\#ecebe7\]:hover,
+html[data-theme="dark"] .hover\:bg-\[\#fcfcfb\]:hover { background-color: #2a2c31; }
+html[data-theme="dark"] .bg-\[\#f1f0ed\]\/95 { background-color: rgb(32 34 39 / 0.95); }
