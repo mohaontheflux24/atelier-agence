@@ -165,6 +165,17 @@ export async function updatePricing(id: string, form: FormData) {
   });
 }
 
+export async function setProjectBilingual(id: string, on: boolean) {
+  return run(async () => {
+    await assertAdmin();
+    const p = await db.project.findUniqueOrThrow({ where: { id } });
+    const brief = BriefSchema.parse({ ...parseBrief(p.brief), bilingualNL: on });
+    await db.project.update({ where: { id }, data: { brief } });
+    revalidatePath(`/projets/${id}`);
+    return { ok: true, message: on ? "Version néerlandaise activée — elle sera générée à la prochaine publication." : "Version néerlandaise désactivée." };
+  });
+}
+
 export async function updateProjectMeta(id: string, form: FormData) {
   return run(async () => {
     await assertAdmin();

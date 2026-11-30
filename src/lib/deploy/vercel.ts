@@ -45,8 +45,8 @@ async function vercel<T>(method: string, path: string, body?: unknown, query: Re
 export interface BuiltFile { file: string; data: string; encoding: "utf-8" | "base64" }
 
 /** Construit tous les fichiers du site, images incluses. */
-export async function buildDeploymentFiles(doc: SiteDoc, opts: { canonicalBase?: string; formEndpoint?: string; track?: { endpoint: string; id: string } }): Promise<BuiltFile[]> {
-  const json = JSON.stringify(doc);
+export async function buildDeploymentFiles(doc: SiteDoc, opts: { canonicalBase?: string; formEndpoint?: string; track?: { endpoint: string; id: string }; nlDoc?: SiteDoc | null }): Promise<BuiltFile[]> {
+  const json = JSON.stringify(doc) + (opts.nlDoc ? JSON.stringify(opts.nlDoc) : "");
   const refs = Array.from(new Set(json.match(/\/api\/files\/[A-Za-z0-9_\-/.]+/g) ?? []));
   const assetMap = new Map<string, string>();
   const files: BuiltFile[] = [];
@@ -62,12 +62,18 @@ export async function buildDeploymentFiles(doc: SiteDoc, opts: { canonicalBase?:
       assetMap.set(ref, "");
     }
   }
-  const pages = renderSiteFiles(doc, {
+  const common = {
     canonicalBase: opts.canonicalBase,
     formEndpoint: opts.formEndpoint,
     track: opts.track,
-    assetUrl: (src) => (assetMap.has(src) ? assetMap.get(src)! : src),
-  });
+    assetUrl: (src: string) => (assetMap.has(src) ? assetMap.get(src)! : src),
+  };
+  const pages = opts.nlDoc
+    ? [
+        ...renderSiteFiles(doc, { ...common, lang: { current: "fr", altHref: (s) => `/nl/${s ? `${s}/` : ""}` } }),
+        ...renderSiteFiles({ ...opts.nlDoc, meta: { ...opts.nlDoc.meta, lang: "nl" } }, { ...common, basePath: "nl/", lang: { current: "nl", altHref: (s) => `/${s ? `${s}/` : ""}` } }),
+      ]
+    : renderSiteFiles(doc, common);
   for (const p of pages) files.push({ file: p.file, data: p.data, encoding: "utf-8" });
   files.push({ file: "vercel.json", data: JSON.stringify({ cleanUrls: true, trailingSlash: true }), encoding: "utf-8" });
   return files;

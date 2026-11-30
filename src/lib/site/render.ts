@@ -18,6 +18,10 @@ export interface RenderOptions {
   canonicalBase?: string;
   /** Suivi de visites (export) : endpoint absolu + identifiant du projet. */
   track?: { endpoint: string; id: string };
+  /** Préfixe de chemin pour une version de langue secondaire (ex : "nl/"). */
+  basePath?: string;
+  /** Sélecteur de langue (site bilingue) : langue courante + lien vers l'autre langue. */
+  lang?: { current: "fr" | "nl"; altHref: (slug: string) => string };
 }
 
 type R = Record<string, unknown>;
@@ -373,7 +377,9 @@ function header(c: Ctx): string {
   const logo = d.nav.logo ? c.img(d.nav.logo, d.meta.businessName, "logo-img") : `<span class="logo-txt">${esc(d.nav.logoText || d.meta.businessName)}</span>`;
   const links = pages.length > 1 ? pages.map((p) => `<a href="${esc(c.o.pageHref(p.slug))}"${p.id === c.page.id ? ' aria-current="page"' : ""}>${esc(p.title)}</a>`).join("") : "";
   const cta = d.nav.cta && d.nav.cta.label ? `<a class="btn btn-primary btn-sm" href="${c.href(d.nav.cta.href)}">${esc(d.nav.cta.label)}</a>` : d.meta.phone ? `<a class="btn btn-primary btn-sm" href="${phoneHref(d.meta.phone)}">${icon("phone", 16)}<span>${esc(d.meta.phone)}</span></a>` : "";
-  return `<header class="site-h h-${d.theme.headerStyle}"><div class="wrap h-in"><a class="logo" href="${esc(c.o.pageHref(""))}">${logo}</a>${links ? `<nav class="nav" id="nav">${links}</nav>` : ""}<div class="h-act">${cta}${links ? `<button class="burger" aria-label="Menu" aria-expanded="false" aria-controls="nav" data-burger>${icon("menu")}</button>` : ""}</div></div></header>`;
+  const lang = c.o.lang;
+  const langSw = lang ? `<div class="lang-sw">${lang.current === "fr" ? `<span>FR</span><a href="${esc(lang.altHref(c.page.slug))}" hreflang="nl">NL</a>` : `<a href="${esc(lang.altHref(c.page.slug))}" hreflang="fr">FR</a><span>NL</span>`}</div>` : "";
+  return `<header class="site-h h-${d.theme.headerStyle}"><div class="wrap h-in"><a class="logo" href="${esc(c.o.pageHref(""))}">${logo}</a>${links ? `<nav class="nav" id="nav">${links}</nav>` : ""}<div class="h-act">${langSw}${cta}${links ? `<button class="burger" aria-label="Menu" aria-expanded="false" aria-controls="nav" data-burger>${icon("menu")}</button>` : ""}</div></div></header>`;
 }
 
 function footer(c: Ctx): string {
@@ -458,7 +464,8 @@ h1{font-size:clamp(2.4rem,6vw,4.6rem)}h2{font-size:clamp(1.9rem,4vw,3rem)}h3{fon
 .btn:hover{transform:translateY(-1px)}.btn-primary{background:var(--primary);color:var(--on-primary);border-color:var(--primary)}.btn-ghost{background:transparent;border-color:currentColor;color:inherit}.btn-sm{padding:.6em 1.05em;font-size:.9rem}
 .actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:1.8rem}
 .site-h{position:sticky;top:0;z-index:50;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:saturate(1.4) blur(12px);border-bottom:1px solid var(--border)}
-.h-in{display:flex;align-items:center;gap:24px;height:72px}.logo{text-decoration:none;display:flex;align-items:center;margin-right:auto;min-width:0}.logo-txt{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.logo-img{height:44px;width:auto}.logo-txt{font-family:var(--fh);font-weight:700;font-size:1.25rem;letter-spacing:-.01em}
+.h-in{display:flex;align-items:center;gap:24px;height:72px}.logo{text-decoration:none;display:flex;align-items:center;margin-right:auto;min-width:0}
+.lang-sw{display:inline-flex;align-items:center;gap:7px;font-size:.82rem;font-weight:700;letter-spacing:.02em}.lang-sw a{text-decoration:none;color:inherit;opacity:.5}.lang-sw a:hover{opacity:1}.lang-sw span{color:var(--primary)}.logo-txt{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.logo-img{height:44px;width:auto}.logo-txt{font-family:var(--fh);font-weight:700;font-size:1.25rem;letter-spacing:-.01em}
 .nav{display:flex;gap:26px}.nav a{text-decoration:none;font-size:.95rem;color:var(--muted);transition:color .2s}.nav a:hover,.nav a[aria-current]{color:var(--text)}.h-act{display:flex;align-items:center;gap:10px}
 .burger{display:none;background:none;border:0;color:inherit;padding:8px;cursor:pointer}
 .h-centered .h-in{flex-wrap:wrap;height:auto;padding-top:14px;padding-bottom:14px;justify-content:center}.h-centered .logo{margin:0 auto;width:100%;justify-content:center}
@@ -599,10 +606,13 @@ ${fontsLink(doc.theme)}<style>${themeCss(doc.theme)}${editor ? EDITOR_CSS : ""}<
 /** Fichiers statiques d'un site complet (déploiement). */
 export function renderSiteFiles(doc: SiteDoc, o: Omit<RenderOptions, "mode" | "pageHref">): { file: string; data: string }[] {
   const files: { file: string; data: string }[] = [];
-  const opts: RenderOptions = { ...o, mode: "export", pageHref: (slug) => (slug ? `/${slug}/` : "/") };
+  const bp = o.basePath ? o.basePath.replace(/^\/|\/$/g, "") + "/" : "";
+  const opts: RenderOptions = { ...o, mode: "export", pageHref: (slug) => `/${bp}${slug ? `${slug}/` : ""}` };
   for (const p of doc.pages) {
-    files.push({ file: p.slug ? `${p.slug}/index.html` : "index.html", data: renderPage(doc, p.id, opts) });
+    files.push({ file: `${bp}${p.slug ? `${p.slug}/index.html` : "index.html"}`, data: renderPage(doc, p.id, opts) });
   }
+  // Les fichiers racine (sitemap, robots, 404) ne sont émis que pour l'arbre principal (FR).
+  if (bp) return files;
   const base = (o.canonicalBase || doc.meta.siteUrl || "").replace(/\/$/, "");
   const indexable = doc.pages.filter((p) => !p.seo.noindex);
   if (base) {

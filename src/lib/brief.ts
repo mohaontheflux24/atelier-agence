@@ -33,6 +33,7 @@ export const BriefSchema = z.object({
   companyNumber: z.string().default(""),  // n° d'entreprise (BCE), ex : 0123.456.789
   vatNumber: z.string().default(""),      // n° TVA, ex : BE0123.456.789
   legalRep: z.string().default(""),       // responsable de la publication
+  bilingualNL: z.boolean().default(false),// publier aussi une version néerlandaise
 });
 export type Brief = z.infer<typeof BriefSchema>;
 

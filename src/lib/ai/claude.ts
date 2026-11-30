@@ -197,6 +197,35 @@ export async function generateSiteWithAI(input: GenerationInput): Promise<SiteDo
   throw new AIError("L'IA n'a pas produit un site valide après correction. Réessayez ou utilisez le générateur structuré.", "INVALID_OUTPUT");
 }
 
+/* --------------------------------------------------------------- traduction NL */
+
+const translateSystem = `Tu traduis un site web (document JSON "SiteDoc") du français vers le NÉERLANDAIS (Nederlands), pour un public belge (Flandre/Bruxelles). Règles STRICTES :
+- Traduis UNIQUEMENT les textes visibles par le visiteur : titres, sous-titres, paragraphes, intitulés de boutons (label), noms et descriptions de services/prestations, textes d'accroche, questions/réponses de FAQ, étapes, titres de pages (title), libellés de navigation, et le SEO (seo.title, seo.description, seo.keywords).
+- NE TRADUIS PAS et NE MODIFIE PAS : les clés JSON, les identifiants (id), les slugs de page, les ancres (anchor), les couleurs, les polices, les URL (images, href), les numéros de téléphone, emails, adresses, noms propres et le nom de l'entreprise (businessName, logoText).
+- Garde EXACTEMENT la même structure, le même nombre de pages et de sections, les mêmes slugs. Ne change pas meta.lang.
+- Traduction naturelle et professionnelle, pas mot à mot.
+Réponds UNIQUEMENT avec le SiteDoc complet traduit en JSON valide, rien d'autre.`;
+
+export async function translateSiteToNL(doc: SiteDoc): Promise<SiteDoc> {
+  const messages: Anthropic.Beta.Messages.BetaMessageParam[] = [
+    { role: "user", content: `Traduis ce site en néerlandais :\n${JSON.stringify(doc)}` },
+  ];
+  let text = await callClaude({ system: translateSystem, messages, effort: "medium", maxTokens: 64000 });
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const parsed = safeParseSiteDoc(extractJson(text));
+      if (parsed.success) return fixAnchors(parsed.data);
+      if (attempt === 1) break;
+      messages.push({ role: "assistant", content: text }, { role: "user", content: "JSON invalide. Renvoie le SiteDoc complet traduit, uniquement le JSON." });
+      text = await callClaude({ system: translateSystem, messages, effort: "medium", maxTokens: 64000 });
+    } catch {
+      if (attempt === 1) break;
+      text = await callClaude({ system: translateSystem, messages, effort: "medium", maxTokens: 64000 });
+    }
+  }
+  throw new AIError("La traduction néerlandaise n'a pas pu être générée. Réessayez.", "INVALID_OUTPUT");
+}
+
 /* --------------------------------------------------------------- édition */
 
 const EditResponse = z.object({ summary: z.string(), ops: z.array(OpSchema) });

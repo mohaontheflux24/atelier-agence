@@ -16,7 +16,7 @@ import { extraRevisionPrice, getSettings, projectQuota, projectTotals, revisionR
 import { optionDTO, packDTO } from "@/lib/dto";
 import { FEATURE_CHOICES, hoursToText, parseBrief, servicesToText } from "@/lib/brief";
 import { fileUrl } from "@/lib/storage";
-import { setProjectStatusForm, updateBrief, updateProjectMeta, addTask, toggleTask, deleteTask, deleteProject, uploadAssets, deleteAsset } from "@/app/actions/projects";
+import { setProjectStatusForm, updateBrief, updateProjectMeta, addTask, toggleTask, deleteTask, deleteProject, uploadAssets, deleteAsset, setProjectBilingual } from "@/app/actions/projects";
 import { createQuote } from "@/app/actions/quotes";
 import { createRevision, acceptRevision, refuseRevision, setRevisionStatus, setRevisionPrice, markRevisionNotified, deleteRevision } from "@/app/actions/revisions";
 import { createIntakeForm, deleteIntakeForm, reopenIntakeForm } from "@/app/actions/intake";
@@ -109,6 +109,14 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
                   <LinkButton size="sm" href={`/seo/${p.id}`}><Search className="h-3.5 w-3.5" />SEO</LinkButton>
                   <LinkButton size="sm" href={`/domaines/${p.id}`}><Globe className="h-3.5 w-3.5" />Publication</LinkButton>
                   {p.publishedUrl && <a className="inline-flex items-center gap-1 text-accent hover:underline" href={p.publishedUrl} target="_blank" rel="noreferrer"><ExternalLink className="h-3.5 w-3.5" />{p.publishedUrl.replace(/^https?:\/\//, "")}</a>}
+                </div>
+                <div className="mt-3 border-t border-line-2 pt-3">
+                  <div className="mb-1.5 text-[12px] font-medium text-ink-2">Langues du site publié</div>
+                  <div className="flex flex-wrap items-center gap-2 text-[13px]">
+                    <span className={cn("rounded-full px-2 py-0.5 text-[12px] font-medium", brief.bilingualNL ? "bg-accent-soft text-accent" : "bg-canvas text-mute")}>{brief.bilingualNL ? "FR + NL" : "FR uniquement"}</span>
+                    <ActionButton size="sm" action={setProjectBilingual.bind(null, p.id, !brief.bilingualNL)} successMessage={brief.bilingualNL ? "NL désactivé" : "NL activé"}>{brief.bilingualNL ? "Retirer le néerlandais" : "Ajouter le néerlandais (NL)"}</ActionButton>
+                  </div>
+                  <div className="mt-1 text-[11px] text-mute">La version néerlandaise est générée automatiquement (traduction IA) lors de la publication.</div>
                 </div>
                 <div className="mt-3 border-t border-line-2 pt-3">
                   <div className="mb-1.5 text-[12px] font-medium text-ink-2">Refaire le site</div>

@@ -4,9 +4,11 @@ import { db } from "@/lib/db";
 import { assertAdmin } from "@/lib/auth";
 import { fd, run } from "@/lib/action";
 import { logActivity } from "@/lib/activity";
-import { safeParseSiteDoc } from "@/lib/site/schema";
+import { safeParseSiteDoc, type SiteDoc } from "@/lib/site/schema";
 import { addDomain, buildDeploymentFiles, createDeployment, deployStatus, getDeployment, getDomainConfig, mapReadyState, verifyDomain } from "@/lib/deploy/vercel";
 import { appUrl, slugify } from "@/lib/utils";
+import { parseBrief } from "@/lib/brief";
+import { aiStatus, translateSiteToNL } from "@/lib/ai/claude";
 
 const normDomain = (d: string) => d.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/\/.*$/, "");
 
@@ -22,7 +24,12 @@ export async function publishSite(projectId: string, versionId?: string) {
     const dep = await db.deployment.create({ data: { projectId, status: "PENDING", versionId: versionId ?? null } });
     try {
       const base = p.domain ? `https://${p.domain}` : undefined;
-      const files = await buildDeploymentFiles(parsed.data, { canonicalBase: base, formEndpoint: appUrl(`/api/public/forms/${p.id}`), track: { endpoint: appUrl("/api/track"), id: p.id } });
+      const brief = parseBrief(p.brief);
+      let nlDoc: SiteDoc | null = null;
+      if (brief.bilingualNL && aiStatus().configured) {
+        try { nlDoc = await translateSiteToNL(parsed.data); } catch { nlDoc = null; /* en cas d'échec, on publie au moins la version FR */ }
+      }
+      const files = await buildDeploymentFiles(parsed.data, { canonicalBase: base, formEndpoint: appUrl(`/api/public/forms/${p.id}`), track: { endpoint: appUrl("/api/track"), id: p.id }, nlDoc });
       const name = p.vercelProjectId ? p.tempSubdomain || slugify(p.client.company) : p.tempSubdomain || `site-${slugify(p.client.company)}`;
       const v = await createDeployment(name, files);
       const status = mapReadyState(v.readyState);
