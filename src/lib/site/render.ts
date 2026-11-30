@@ -522,7 +522,12 @@ figcaption{font-size:.88rem;color:var(--muted);margin-top:8px}.masonry{columns:3
 .show-step[data-active] .show-card{opacity:1;transform:none}
 .show-n{font-family:var(--fh);font-weight:700;color:var(--accent);font-size:.85rem;letter-spacing:.12em;display:block;margin-bottom:.5rem}
 .show-card h3{font-size:clamp(1.5rem,2.6vw,2.3rem);margin:0 0 .4em}.show-card p{color:var(--muted);font-size:1.05rem;max-width:46ch;margin:0}
-@media (max-width:860px){.show,.show-stack{grid-template-columns:1fr;gap:0}.show-visual{height:auto}.show-stage{position:relative;top:0;height:60vw;max-height:380px;margin-bottom:16px}.show-step{min-height:0;margin-bottom:26px}.show-step:last-child{min-height:0}.show-card{opacity:1;transform:none}}
+@media (max-width:860px){.show,.show-stack{display:block;gap:0}
+.show-visual{position:sticky;top:0;height:50vh;z-index:0}.show-stage{position:relative;top:0;height:50vh;border-radius:0}
+.show-steps{position:relative;z-index:2;margin-top:-50vh}
+.show-step{min-height:84vh;align-items:center;padding:0 16px}.show-step:last-child{min-height:84vh}
+.show-card{opacity:.3;background:color-mix(in srgb,var(--bg) 92%,transparent);border:1px solid var(--border);border-radius:16px;padding:16px 18px;box-shadow:0 14px 36px -14px rgba(0,0,0,.35)}
+.show-step[data-active] .show-card{opacity:1;transform:none}.show-card p{color:var(--muted)}}
 @media (prefers-reduced-motion:reduce){.show-img{transition:none}.show-card{opacity:1;transform:none}}`;
 
 const STYLE_CSS: Record<string, string> = {

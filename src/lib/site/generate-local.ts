@@ -33,7 +33,7 @@ export interface GenerationInput {
  */
 export function colorizeDoc(doc: SiteDoc, palette?: string[]): SiteDoc {
   if (!palette || palette.length === 0) return doc;
-  const skip = new Set(["hero", "text", "custom"]);
+  const skip = new Set(["hero", "text", "custom", "showcase"]);
   let k = 0;
   for (const page of doc.pages) {
     if (page.seo?.noindex) continue; // mentions légales : fond neutre
