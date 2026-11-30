@@ -522,7 +522,8 @@ figcaption{font-size:.88rem;color:var(--muted);margin-top:8px}.masonry{columns:3
 .show-step[data-active] .show-card{opacity:1;transform:none}
 .show-n{font-family:var(--fh);font-weight:700;color:var(--accent);font-size:.85rem;letter-spacing:.12em;display:block;margin-bottom:.5rem}
 .show-card h3{font-size:clamp(1.5rem,2.6vw,2.3rem);margin:0 0 .4em}.show-card p{color:var(--muted);font-size:1.05rem;max-width:46ch;margin:0}
-@media (max-width:860px){.show,.show-stack{display:block;gap:0}
+@media (max-width:980px) and (min-width:701px){.show,.show-stack{gap:clamp(20px,3vw,40px)}.show-stage{top:10vh;height:72vh}.show-card h3{font-size:clamp(1.3rem,2.2vw,1.9rem)}}
+@media (max-width:700px){.show,.show-stack{display:block;gap:0}
 .show-visual{position:sticky;top:0;height:50vh;z-index:0}.show-stage{position:relative;top:0;height:50vh;border-radius:0}
 .show-steps{position:relative;z-index:2;margin-top:-50vh}
 .show-step{min-height:84vh;align-items:center;padding:0 16px}.show-step:last-child{min-height:84vh}
