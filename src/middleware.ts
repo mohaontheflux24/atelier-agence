@@ -3,7 +3,7 @@ import { SESSION_COOKIE, verifySession } from "@/lib/session";
 
 // Routes accessibles sans connexion : uniquement les pages destinées aux clients,
 // qui n'exposent AUCUN outil interne (formulaire de collecte, aperçu privé, grille tarifaire).
-const PUBLIC_PREFIXES = ["/login", "/f/", "/p/", "/offres", "/api/public/", "/api/files/", "/_next/", "/favicon"];
+const PUBLIC_PREFIXES = ["/login", "/f/", "/p/", "/offres", "/api/public/", "/api/files/", "/api/track", "/_next/", "/favicon"];
 
 export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;

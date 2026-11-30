@@ -45,7 +45,7 @@ async function vercel<T>(method: string, path: string, body?: unknown, query: Re
 export interface BuiltFile { file: string; data: string; encoding: "utf-8" | "base64" }
 
 /** Construit tous les fichiers du site, images incluses. */
-export async function buildDeploymentFiles(doc: SiteDoc, opts: { canonicalBase?: string; formEndpoint?: string }): Promise<BuiltFile[]> {
+export async function buildDeploymentFiles(doc: SiteDoc, opts: { canonicalBase?: string; formEndpoint?: string; track?: { endpoint: string; id: string } }): Promise<BuiltFile[]> {
   const json = JSON.stringify(doc);
   const refs = Array.from(new Set(json.match(/\/api\/files\/[A-Za-z0-9_\-/.]+/g) ?? []));
   const assetMap = new Map<string, string>();
@@ -65,6 +65,7 @@ export async function buildDeploymentFiles(doc: SiteDoc, opts: { canonicalBase?:
   const pages = renderSiteFiles(doc, {
     canonicalBase: opts.canonicalBase,
     formEndpoint: opts.formEndpoint,
+    track: opts.track,
     assetUrl: (src) => (assetMap.has(src) ? assetMap.get(src)! : src),
   });
   for (const p of pages) files.push({ file: p.file, data: p.data, encoding: "utf-8" });

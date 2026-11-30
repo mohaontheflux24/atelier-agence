@@ -181,6 +181,22 @@ model Project {
   subscriptions Subscription[]
   expenses     Expense[]
   submissions  FormSubmission[]
+  visits       SiteVisit[]
+}
+
+/** Statistiques de visite d'un site publié, agrégées par jour. */
+model SiteVisit {
+  id        String  @id @default(cuid())
+  projectId String
+  day       String  // "2026-11-30"
+  views     Int     @default(0)
+  calls     Int     @default(0)
+  whatsapp  Int     @default(0)
+  leads     Int     @default(0)
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, day])
+  @@index([projectId])
 }
 
 model ProjectOption {

@@ -16,6 +16,8 @@ export interface RenderOptions {
   assetUrl?: (src: string) => string;
   /** URL canonique de base (export) */
   canonicalBase?: string;
+  /** Suivi de visites (export) : endpoint absolu + identifiant du projet. */
+  track?: { endpoint: string; id: string };
 }
 
 type R = Record<string, unknown>;
@@ -561,6 +563,10 @@ document.querySelectorAll('form').forEach(function(f){f.addEventListener('submit
 
 /* ------------------------------------------------------------------ page */
 
+function trackJs(t: { endpoint: string; id: string }): string {
+  return `<script>(function(){var U=${JSON.stringify(t.endpoint)},S=${JSON.stringify(t.id)};function h(e){try{var b=JSON.stringify({s:S,e:e});if(navigator.sendBeacon){navigator.sendBeacon(U,b)}else{fetch(U,{method:'POST',body:b,mode:'no-cors',keepalive:true})}}catch(x){}}h('view');document.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('a');if(!a)return;var f=(a.getAttribute('href')||'');if(f.indexOf('tel:')===0){h('call')}else if(f.indexOf('wa.me')>-1||f.indexOf('api.whatsapp')>-1||f.indexOf('whatsapp:')===0){h('whatsapp')}},true);document.addEventListener('submit',function(){h('lead')},true);})();</script>`;
+}
+
 export function renderPage(doc: SiteDoc, pageId: string | null, o: RenderOptions): string {
   const page = doc.pages.find((p) => p.id === pageId) ?? doc.pages.find((p) => p.slug === "") ?? doc.pages[0];
   const c = new Ctx(doc, page, o);
@@ -579,7 +585,7 @@ ${canonical ? `<link rel="canonical" href="${esc(canonical)}">` : ""}
 <meta name="theme-color" content="${esc(doc.theme.colors.primary)}">
 ${doc.meta.favicon ? `<link rel="icon" href="${esc(o.assetUrl ? o.assetUrl(doc.meta.favicon) : doc.meta.favicon)}">` : ""}
 ${fontsLink(doc.theme)}<style>${themeCss(doc.theme)}${editor ? EDITOR_CSS : ""}</style>${jsonLd(c)}</head>
-<body>${header(c)}<main>${body}</main>${footer(c)}${floating(c)}<script>${editor ? EDITOR_JS : SITE_JS}</script></body></html>`;
+<body>${header(c)}<main>${body}</main>${footer(c)}${floating(c)}<script>${editor ? EDITOR_JS : SITE_JS}</script>${o.mode === "export" && o.track ? trackJs(o.track) : ""}</body></html>`;
   if (editor) {
     // Les liens internes sont interceptés : on marque les liens de page
     for (const p of doc.pages) {

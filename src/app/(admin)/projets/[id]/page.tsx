@@ -46,6 +46,7 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
       quotes: { orderBy: { createdAt: "desc" } }, intakeForms: { orderBy: { createdAt: "desc" } }, assets: { orderBy: { createdAt: "desc" } },
       site: { select: { id: true, updatedAt: true } }, previewLinks: { orderBy: { createdAt: "desc" } }, activities: { orderBy: { createdAt: "desc" }, take: 25 },
       deployments: { orderBy: { createdAt: "desc" }, take: 1 }, payments: true,
+      visits: { orderBy: { day: "desc" }, take: 90 },
     },
   });
   if (!p) notFound();
@@ -54,6 +55,12 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
   const quota = projectQuota(p);
   const st = projectStatus(p.status);
   const brief = parseBrief(p.brief);
+  const today = new Date().toISOString().slice(0, 10);
+  const from30 = new Date(Date.now() - 29 * 86400000).toISOString().slice(0, 10);
+  const vSum = p.visits.filter((v) => v.day >= from30).reduce((a, v) => ({ views: a.views + v.views, calls: a.calls + v.calls, whatsapp: a.whatsapp + v.whatsapp, leads: a.leads + v.leads }), { views: 0, calls: 0, whatsapp: 0, leads: 0 });
+  const vToday = p.visits.find((v) => v.day === today);
+  const last14 = Array.from({ length: 14 }, (_, i) => { const d = new Date(Date.now() - (13 - i) * 86400000).toISOString().slice(0, 10); return { day: d, views: p.visits.find((v) => v.day === d)?.views ?? 0 }; });
+  const maxV = Math.max(1, ...last14.map((d) => d.views));
   const paid = p.payments.filter((x) => x.status === "RECEIVED").reduce((a, x) => a + x.amount, 0);
 
   return (
@@ -111,6 +118,24 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
                     <ActionButton size="sm" action={generateSite.bind(null, p.id, "local", undefined, true)} confirm={{ title: "Régénérer en style immersif ?", body: "Reconstruit le site avec des sections immersives (effet de zoom au défilement). Ajoutez de belles photos au projet pour un meilleur rendu. L'ancienne version reste dans l'historique.", confirmLabel: "Régénérer en immersif" }} successMessage="Site régénéré (immersif)"><Wand2 className="h-3.5 w-3.5" />Immersif</ActionButton>
                   </div>
                 </div>
+              </Panel>
+            )}
+            {p.site && (p.publishedUrl || vSum.views > 0) && (
+              <Panel title="Visites du site" description={p.publishedUrl ? "30 derniers jours" : "Les statistiques démarreront une fois le site publié."}>
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                  {([["Visites", vSum.views], ["Appels", vSum.calls], ["WhatsApp", vSum.whatsapp], ["Demandes", vSum.leads]] as const).map(([l, n]) => (
+                    <div key={l} className="rounded-lg border border-line bg-canvas p-3">
+                      <div className="tnum text-[22px] font-semibold">{n}</div>
+                      <div className="text-[12px] text-mute">{l}</div>
+                    </div>
+                  ))}
+                </div>
+                <div className="mt-4 flex h-16 items-end gap-1">
+                  {last14.map((d) => (
+                    <div key={d.day} className="flex-1 rounded-t bg-accent/70" style={{ height: `${Math.round((d.views / maxV) * 100)}%`, minHeight: d.views ? 4 : 1 }} title={`${d.day} : ${d.views} visite(s)`} />
+                  ))}
+                </div>
+                <div className="mt-1 text-[11px] text-mute">Visites par jour (14 derniers jours){vToday ? ` — aujourd'hui : ${vToday.views}` : ""}</div>
               </Panel>
             )}
             <Panel title="Tâches" padded={false}>

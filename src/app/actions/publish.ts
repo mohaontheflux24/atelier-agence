@@ -22,7 +22,7 @@ export async function publishSite(projectId: string, versionId?: string) {
     const dep = await db.deployment.create({ data: { projectId, status: "PENDING", versionId: versionId ?? null } });
     try {
       const base = p.domain ? `https://${p.domain}` : undefined;
-      const files = await buildDeploymentFiles(parsed.data, { canonicalBase: base, formEndpoint: appUrl(`/api/public/forms/${p.id}`) });
+      const files = await buildDeploymentFiles(parsed.data, { canonicalBase: base, formEndpoint: appUrl(`/api/public/forms/${p.id}`), track: { endpoint: appUrl("/api/track"), id: p.id } });
       const name = p.vercelProjectId ? p.tempSubdomain || slugify(p.client.company) : p.tempSubdomain || `site-${slugify(p.client.company)}`;
       const v = await createDeployment(name, files);
       const status = mapReadyState(v.readyState);
