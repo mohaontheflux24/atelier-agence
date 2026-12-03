@@ -77,7 +77,7 @@ function extractJson(text: string): unknown {
 
 const PROPS_REFERENCE = `Props par type de section (toutes facultatives sauf mention, chaînes en français) :
 - hero : eyebrow, title, subtitle, image, imageAlt, ctaPrimary{label,href}, ctaSecondary{label,href}, badges[string]
-- about : eyebrow, title, text (paragraphes séparés par une ligne vide), image, signature, stats[{value,label}]
+- about : eyebrow, title, text (paragraphes séparés par une ligne vide), image, imageFit ("cover" = recadrée par défaut, "contain" = photo ENTIÈRE non coupée, idéal pour un portrait vertical), signature, stats[{value,label}]
 - services : eyebrow, title, intro, items[{title, description, price, icon, image}]
 - pricing : eyebrow, title, intro, groups[{name, items[{name, description, price}]}], note
 - menu : eyebrow, title, intro, categories[{name, items[{name, description, price, tags[string]}]}], note

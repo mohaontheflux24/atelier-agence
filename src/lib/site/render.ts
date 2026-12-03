@@ -138,10 +138,18 @@ const about: Renderer = (c, p, v) => {
   if (v === "quote") {
     return `<div class="wrap narrow center"><p class="eyebrow"${c.f("title")}>${esc(p.title)}</p><blockquote class="big-quote"${c.f("text")}>${txt(p.text)}</blockquote>${s(p.signature) ? `<p class="muted"${c.f("signature")}>— ${esc(p.signature)}</p>` : ""}${statsHtml}</div>`;
   }
+  // "contain"/"full" : affiche la photo ENTIÈRE (non recadrée), utile pour un portrait vertical.
+  const full = s(p.imageFit) === "contain" || s(p.imageFit) === "full" || bool(p.fullImage);
   if (v === "stacked") {
-    return `<div class="wrap narrow">${c.head(p)}<div class="prose"${c.f("text")}>${paras(p.text)}</div>${statsHtml}</div>${s(p.image) || c.editor ? `<div class="wrap"><div class="media-wide">${c.img(p.image, p.title, "cover", "Photo", "image")}</div></div>` : ""}`;
+    const media = full
+      ? `<div class="wrap"><div class="about-full">${c.img(p.image, p.title, "about-full-img", "Photo", "image")}</div></div>`
+      : `<div class="wrap"><div class="media-wide">${c.img(p.image, p.title, "cover", "Photo", "image")}</div></div>`;
+    return `<div class="wrap narrow">${c.head(p)}<div class="prose"${c.f("text")}>${paras(p.text)}</div>${statsHtml}</div>${s(p.image) || c.editor ? media : ""}`;
   }
-  return `<div class="wrap"><div class="split split-rev"><div class="media">${c.img(p.image, p.title, "cover", "Photo de l'équipe ou du lieu", "image")}</div><div>${c.head(p)}<div class="prose"${c.f("text")}>${paras(p.text)}</div>${statsHtml}</div></div></div>`;
+  const mediaCol = full
+    ? `<div class="about-full about-full-col">${c.img(p.image, p.title, "about-full-img", "Photo", "image")}</div>`
+    : `<div class="media">${c.img(p.image, p.title, "cover", "Photo de l'équipe ou du lieu", "image")}</div>`;
+  return `<div class="wrap"><div class="split split-rev">${mediaCol}<div>${c.head(p)}<div class="prose"${c.f("text")}>${paras(p.text)}</div>${statsHtml}</div></div></div>`;
 };
 
 const services: Renderer = (c, p, v) => {
@@ -478,6 +486,7 @@ h1{font-size:clamp(2.4rem,6vw,4.6rem)}h2{font-size:clamp(1.9rem,4vw,3rem)}h3{fon
 .split{display:grid;grid-template-columns:1fr 1fr;gap:clamp(32px,6vw,88px);align-items:center}.split-rev>:first-child{order:0}
 @media (max-width:860px){.split{grid-template-columns:1fr}}
 .hero-media,.media,.media-wide{border-radius:var(--r);overflow:hidden;aspect-ratio:4/5;background:var(--surface)}.hero-media.wide,.media-wide{aspect-ratio:16/7;margin-top:clamp(32px,5vw,64px)}.hero-media.tall{aspect-ratio:3/4}.media{aspect-ratio:5/4}
+.about-full{max-width:460px;margin:clamp(24px,4vw,44px) auto 0}.about-full-col{max-width:100%;margin:0;align-self:center}.about-full-img{width:100%;height:auto;border-radius:var(--r);display:block}.about-full .ph{min-height:320px;border-radius:var(--r)}
 .cover{width:100%;height:100%;object-fit:cover}.r43{aspect-ratio:4/3;height:auto}.r34{aspect-ratio:3/4;height:auto}
 .sec-hero{padding-top:clamp(48px,8vw,110px)}.badges{list-style:none;padding:0;margin:1.8rem 0 0;display:flex;flex-wrap:wrap;gap:10px 22px;font-size:.92rem;color:var(--muted)}.badges li{display:flex;align-items:center;gap:6px}.badges svg{color:var(--accent)}
 .v-fullbleed{min-height:min(88vh,820px);display:flex;align-items:flex-end;padding:0;color:#fff}.hero-bg{position:absolute;inset:0}.hero-bg .ph,.hero-bg img{width:100%;height:100%}.hero-shade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.15),rgba(0,0,0,.65))}
