@@ -21,7 +21,7 @@ export async function buildQuotePdf(quoteId: string): Promise<Uint8Array> {
   const rules = revisionRules(s);
   return renderQuotePdf({
     kind: "DEVIS", number: q.number, issuedAt: q.issuedAt, validUntil: q.validUntil,
-    agency: { name: agency.name ?? "", legalName: agency.legalName ?? "", address: agency.address ?? "", email: agency.email ?? "", phone: agency.phone ?? "", siret: agency.siret ?? "", vatNumber: agency.vatNumber ?? "", vatMention: agency.vatMention ?? "", website: agency.website ?? "" },
+    agency: { name: agency.name ?? "", legalName: agency.legalName ?? "", address: agency.address ?? "", email: agency.email ?? "", phone: agency.phone ?? "", siret: agency.siret ?? "", vatNumber: agency.vatNumber ?? "", vatMention: agency.vatMention ?? "", website: agency.website ?? "", country: agency.country ?? s.country },
     logo,
     client: { company: client.company ?? "", contact: client.contact ?? "", address: client.address ?? "", email: client.email ?? "", phone: client.phone ?? "" },
     project: { name: q.project.name, packName: q.project.pack?.name, packFeatures: q.project.pack ? asArray<string>(q.project.pack.features) : [], revisionsIncluded: Number(agency.revisionsIncluded ?? revisionsIncluded(q.project)) },
@@ -47,7 +47,7 @@ export async function createQuote(projectId: string) {
       data: {
         number, projectId, lines: lines as object[], totals: totals as object,
         clientSnapshot: { company: c.company, contact: clientDisplayName(c) !== c.company ? clientDisplayName(c) : "", address: [c.address, [c.postalCode, c.city].filter(Boolean).join(" ")].filter(Boolean).join(", "), email: c.email, phone: c.phone },
-        agencySnapshot: { name: s.agencyName, legalName: s.legalName, address: s.address, email: s.email, phone: s.phone, siret: s.siret, vatNumber: s.vatNumber, vatMention: s.vatMention, website: s.website, logoPath: s.logoPath ?? "", vatRate: s.vatRate, revisionsIncluded: revisionsIncluded(p) },
+        agencySnapshot: { name: s.agencyName, legalName: s.legalName, address: s.address, email: s.email, phone: s.phone, siret: s.siret, vatNumber: s.vatNumber, vatMention: s.vatMention, website: s.website, logoPath: s.logoPath ?? "", vatRate: s.vatRate, country: s.country, revisionsIncluded: revisionsIncluded(p) },
         conditions: s.quoteConditions,
         validUntil: new Date(Date.now() + s.quoteValidityDays * 86400000),
       },

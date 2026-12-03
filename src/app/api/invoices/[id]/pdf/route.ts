@@ -22,7 +22,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   const c = inv.client;
   const pdf = await renderQuotePdf({
     kind: "FACTURE", number: inv.number, issuedAt: inv.issuedAt, validUntil: inv.dueAt,
-    agency: { name: s.agencyName, legalName: s.legalName, address: s.address, email: s.email, phone: s.phone, siret: s.siret, vatNumber: s.vatNumber, vatMention: s.vatMention, website: s.website, iban: s.iban },
+    agency: { name: s.agencyName, legalName: s.legalName, address: s.address, email: s.email, phone: s.phone, siret: s.siret, vatNumber: s.vatNumber, vatMention: s.vatMention, website: s.website, iban: s.iban, country: s.country },
     logo, client: { company: c.company, contact: clientDisplayName(c) !== c.company ? clientDisplayName(c) : "", address: [c.address, [c.postalCode, c.city].filter(Boolean).join(" ")].filter(Boolean).join(", "), email: c.email, phone: c.phone },
     project: { name: inv.project?.name ?? inv.label }, lines: lines.filter((l) => l.billing === "ONE_TIME" || !l.billing), totals: t, vatRate: 0,
     conditions: `${inv.label}. Échéance : ${inv.dueAt ? inv.dueAt.toLocaleDateString("fr-FR") : "à réception"}. En cas de retard de paiement, indemnité forfaitaire pour frais de recouvrement de 40 €.`,

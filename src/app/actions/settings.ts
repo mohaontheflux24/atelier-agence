@@ -22,7 +22,7 @@ export async function saveAgency(form: FormData) {
       where: { id: "default" },
       data: {
         agencyName: f.s("agencyName") || "Mon Agence Web", legalName: f.s("legalName"), ownerName: f.s("ownerName"), email: f.s("email"), phone: f.s("phone"), address: f.s("address"),
-        siret: f.s("siret"), vatNumber: f.s("vatNumber"), vatRate: Math.max(0, Math.round((isNaN(vat) ? 0 : vat) * 100)), vatMention: f.s("vatMention"), website: f.s("website"), iban: f.s("iban"),
+        country: f.s("country") === "FR" ? "FR" : "BE", siret: f.s("siret"), vatNumber: f.s("vatNumber"), vatRate: Math.max(0, Math.round((isNaN(vat) ? 0 : vat) * 100)), vatMention: f.s("vatMention"), website: f.s("website"), iban: f.s("iban"),
         ...(logo ? { logoPath: (await saveUpload(logo, "uploads/logos")).path } : {}),
       },
     });

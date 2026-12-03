@@ -37,9 +37,12 @@ export default async function SettingsPage() {
               <Field label="Email"><Input name="email" type="email" defaultValue={s.email} /></Field>
               <Field label="Téléphone"><Input name="phone" defaultValue={s.phone} /></Field>
               <Field label="Adresse" className="sm:col-span-2"><Input name="address" defaultValue={s.address} /></Field>
-              <Field label="SIRET"><Input name="siret" defaultValue={s.siret} /></Field>
-              <Field label="N° TVA"><Input name="vatNumber" defaultValue={s.vatNumber} /></Field>
-              <Field label="Taux de TVA (%)" hint="0 si franchise en base"><Input name="vatRate" inputMode="decimal" defaultValue={(s.vatRate / 100).toString().replace(".", ",")} /></Field>
+              <Field label="Pays (mentions légales)">
+                <select name="country" defaultValue={s.country} className="field h-9 text-[13px]"><option value="BE">Belgique</option><option value="FR">France</option></select>
+              </Field>
+              <Field label={s.country === "FR" ? "SIRET" : "N° d'entreprise (BCE)"} hint={s.country === "FR" ? undefined : "Ex : 0123.456.789"}><Input name="siret" defaultValue={s.siret} /></Field>
+              <Field label="N° TVA" hint={s.country === "FR" ? undefined : "Ex : BE0123456789"}><Input name="vatNumber" defaultValue={s.vatNumber} /></Field>
+              <Field label="Taux de TVA (%)" hint="0 si franchise de TVA"><Input name="vatRate" inputMode="decimal" defaultValue={(s.vatRate / 100).toString().replace(".", ",")} /></Field>
               <Field label="IBAN (factures)"><Input name="iban" defaultValue={s.iban} /></Field>
             </div>
             <Field label="Mention TVA"><Input name="vatMention" defaultValue={s.vatMention} /></Field>

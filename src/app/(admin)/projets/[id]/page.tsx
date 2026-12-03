@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Wand2, FileText, Trash2, ExternalLink, Plus, Check, X, Link2, Eye, ImagePlus, Search, Globe, Nfc, Download } from "lucide-react";
+import { Wand2, FileText, Trash2, ExternalLink, Plus, Check, X, Link2, Eye, ImagePlus, Search, Globe, Nfc, Download, Copy } from "lucide-react";
 import { db } from "@/lib/db";
 import { PROJECT_STATUSES, projectStatus, quoteStatus, revisionKind, revisionStatus, REVISION_KINDS, siteType, SITE_TYPES, SECTORS, billingShort } from "@/lib/constants";
 import { PageHeader, Panel, KV, Notice, EmptyState } from "@/components/ui/page";
@@ -16,7 +16,7 @@ import { extraRevisionPrice, getSettings, projectQuota, projectTotals, revisionR
 import { optionDTO, packDTO } from "@/lib/dto";
 import { FEATURE_CHOICES, hoursToText, parseBrief, servicesToText } from "@/lib/brief";
 import { fileUrl } from "@/lib/storage";
-import { setProjectStatusForm, updateBrief, updateProjectMeta, addTask, toggleTask, deleteTask, deleteProject, uploadAssets, deleteAsset, setProjectBilingual } from "@/app/actions/projects";
+import { setProjectStatusForm, updateBrief, updateProjectMeta, addTask, toggleTask, deleteTask, deleteProject, duplicateProject, uploadAssets, deleteAsset, setProjectBilingual } from "@/app/actions/projects";
 import { createQuote } from "@/app/actions/quotes";
 import { createRevision, acceptRevision, refuseRevision, setRevisionStatus, setRevisionPrice, markRevisionNotified, deleteRevision } from "@/app/actions/revisions";
 import { createIntakeForm, deleteIntakeForm, reopenIntakeForm } from "@/app/actions/intake";
@@ -197,7 +197,8 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
                 <Link href={`/nfc?client=${p.clientId}&project=${p.id}`} className="flex items-center gap-2 hover:underline"><Nfc className="h-3.5 w-3.5 text-mute" />Commande NFC</Link>
                 <Link href={`/facturation?project=${p.id}`} className="flex items-center gap-2 hover:underline"><FileText className="h-3.5 w-3.5 text-mute" />Paiements & factures</Link>
               </div>
-              <div className="mt-4 border-t border-line-2 pt-4">
+              <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-line-2 pt-4">
+                <ActionButton variant="secondary" action={duplicateProject.bind(null, p.id)} confirm={{ title: "Dupliquer ce projet ?", body: "Crée une copie complète (site, images, options) comme point de départ pour un nouveau client. Vous pourrez ensuite changer le client et les textes.", confirmLabel: "Dupliquer" }} successMessage="Projet dupliqué"><Copy className="h-3.5 w-3.5" />Dupliquer</ActionButton>
                 <ActionButton variant="danger" action={deleteProject.bind(null, p.id)} confirm={{ title: "Supprimer ce projet ?", body: "Site, versions, devis, demandes et fichiers seront supprimés définitivement.", confirmLabel: "Supprimer", danger: true }}><Trash2 className="h-3.5 w-3.5" />Supprimer le projet</ActionButton>
               </div>
             </Panel>

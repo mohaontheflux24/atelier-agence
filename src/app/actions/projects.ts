@@ -7,7 +7,7 @@ import { fd, run, type ActionResult } from "@/lib/action";
 import { logActivity } from "@/lib/activity";
 import { BriefSchema, parseBrief, parseHoursText, parseServicesText } from "@/lib/brief";
 import { PROJECT_STATUS_KEYS, projectStatus, SITE_TYPES } from "@/lib/constants";
-import { deleteStored, saveUpload, fileUrl } from "@/lib/storage";
+import { deleteStored, saveUpload, saveBuffer, readStored, fileUrl } from "@/lib/storage";
 import { parseEuros } from "@/lib/money";
 import { getSettings } from "@/lib/queries";
 
@@ -261,6 +261,48 @@ export async function deleteAsset(id: string) {
     await deleteStored(a.path);
     if (a.projectId) revalidatePath(`/projets/${a.projectId}`);
     return { ok: true, message: "Fichier supprimé" };
+  });
+}
+
+/**
+ * Duplique un projet : nouveau projet (même client), options, images (copies de
+ * fichiers indépendantes) et site (avec URLs d'images re-mappées). Idéal pour
+ * repartir d'un projet existant comme base pour un nouveau client similaire.
+ */
+export async function duplicateProject(projectId: string): Promise<ActionResult<{ id: string }>> {
+  return run<{ id: string }>(async () => {
+    await assertAdmin();
+    const src = await db.project.findUniqueOrThrow({ where: { id: projectId }, include: { options: true, site: true, assets: true } });
+    const np = await db.project.create({ data: {
+      name: `${src.name} (copie)`, clientId: src.clientId, packId: src.packId, sector: src.sector, siteType: src.siteType,
+      status: "IN_CREATION", brief: src.brief as object, notes: src.notes, discountType: src.discountType, discountValue: src.discountValue,
+      customPackPrice: src.customPackPrice, revisionsIncludedOverride: src.revisionsIncludedOverride, extraRevisionPrice: src.extraRevisionPrice, priority: src.priority,
+    } });
+    for (const o of src.options) await db.projectOption.create({ data: { projectId: np.id, optionId: o.optionId, name: o.name, unitPrice: o.unitPrice, quantity: o.quantity, billing: o.billing, category: o.category } });
+    // Copie des images (fichiers indépendants) + tables de correspondance.
+    const urlMap = new Map<string, string>();
+    const idMap = new Map<string, string>();
+    for (const a of src.assets) {
+      try {
+        const buf = await readStored(a.path);
+        const stored = await saveBuffer(buf, a.mime, a.kind === "LOGO" ? "uploads/logos" : "uploads/photos");
+        const na = await db.asset.create({ data: { projectId: np.id, clientId: a.clientId, kind: a.kind, source: a.source, path: stored.path, filename: a.filename, mime: stored.mime, size: stored.size, alt: a.alt, meta: (a.meta ?? {}) as object } });
+        urlMap.set(fileUrl(a.path), fileUrl(stored.path));
+        idMap.set(a.id, na.id);
+      } catch { /* fichier illisible : ignoré */ }
+    }
+    // Brief : re-mappe les identifiants d'images.
+    const b = parseBrief(src.brief);
+    await db.project.update({ where: { id: np.id }, data: { brief: { ...b, logoAssetId: b.logoAssetId ? (idMap.get(b.logoAssetId) ?? b.logoAssetId) : b.logoAssetId, photoAssetIds: (b.photoAssetIds ?? []).map((x) => idMap.get(x) ?? x) } as object } });
+    // Site : re-mappe les URLs d'images dans le document.
+    if (src.site) {
+      let docStr = JSON.stringify(src.site.doc);
+      for (const [oldU, newU] of urlMap) docStr = docStr.split(oldU).join(newU);
+      await db.site.create({ data: { projectId: np.id, doc: JSON.parse(docStr) as object } });
+    }
+    await logActivity("PROJECT_CREATED", `Projet dupliqué : ${np.name}`, { projectId: np.id, clientId: np.clientId });
+    revalidatePath("/projets");
+    return { ok: true, message: "Projet dupliqué", redirect: `/projets/${np.id}` };
   });
 }
 

@@ -9,7 +9,7 @@ export interface QuotePdfInput {
   number: string;
   issuedAt: Date;
   validUntil?: Date | null;
-  agency: { name: string; legalName: string; address: string; email: string; phone: string; siret: string; vatNumber: string; vatMention: string; website: string; iban?: string };
+  agency: { name: string; legalName: string; address: string; email: string; phone: string; siret: string; vatNumber: string; vatMention: string; website: string; iban?: string; country?: string };
   logo?: { data: Buffer; mime: string } | null;
   client: { company: string; contact: string; address: string; email: string; phone: string };
   project: { name: string; packName?: string; packFeatures?: string[]; revisionsIncluded?: number };
@@ -153,7 +153,10 @@ export async function renderQuotePdf(q: QuotePdfInput): Promise<Uint8Array> {
     if (q.totals.monthly) { text(`${eurosPlain(q.totals.monthly)} HT / mois`, lx - 10, y, { size: 8.5, color: MUTED }); y -= 11; }
     if (q.totals.yearly) { text(`${eurosPlain(q.totals.yearly)} HT / an`, lx - 10, y, { size: 8.5, color: MUTED }); y -= 11; }
   }
-  if (q.vatRate === 0 && q.agency.vatMention) { text(q.agency.vatMention, lx - 10, y, { size: 8, color: MUTED }); y -= 14; }
+  const vatMention = q.agency.country !== "FR" && /CGI/i.test(q.agency.vatMention || "")
+    ? "Petite entreprise soumise au régime de la franchise de la taxe. TVA non applicable."
+    : q.agency.vatMention;
+  if (q.vatRate === 0 && vatMention) { text(vatMention, lx - 10, y, { size: 8, color: MUTED }); y -= 14; }
 
   // Conditions
   const blocks: [string, string][] = [];
@@ -178,7 +181,8 @@ export async function renderQuotePdf(q: QuotePdfInput): Promise<Uint8Array> {
   // Pied de page
   const pages = pdf.getPages();
   pages.forEach((p, i) => {
-    const legal = [q.agency.legalName || q.agency.name, q.agency.siret ? `SIRET ${q.agency.siret}` : "", q.agency.vatNumber ? `TVA ${q.agency.vatNumber}` : ""].filter(Boolean).join(" · ");
+    const numLabel = q.agency.country === "FR" ? "SIRET" : "BCE";
+    const legal = [q.agency.legalName || q.agency.name, q.agency.siret ? `${numLabel} ${q.agency.siret}` : "", q.agency.vatNumber ? `TVA ${q.agency.vatNumber}` : ""].filter(Boolean).join(" · ");
     const c = clean(legal);
     p.drawText(c, { x: M, y: 26, size: 7.5, font, color: MUTED });
     const pn = `${i + 1}/${pages.length}`;

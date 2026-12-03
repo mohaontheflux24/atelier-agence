@@ -28,10 +28,11 @@ model Settings {
   email                  String   @default("")
   phone                  String   @default("")
   address                String   @default("")
-  siret                  String   @default("")
+  country                String   @default("BE") // BE | FR — adapte les mentions légales (BCE/SIRET, TVA)
+  siret                  String   @default("") // FR : SIRET · BE : n° d'entreprise (BCE)
   vatNumber              String   @default("")
   vatRate                Int      @default(0) // en centièmes de % : 2000 = 20 %
-  vatMention             String   @default("TVA non applicable, art. 293 B du CGI")
+  vatMention             String   @default("Petite entreprise soumise au régime de la franchise de la taxe. TVA non applicable.")
   logoPath               String?
   website                String   @default("")
   iban                   String   @default("")
