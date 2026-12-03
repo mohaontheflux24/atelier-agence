@@ -95,6 +95,7 @@ const PROPS_REFERENCE = `Props par type de section (toutes facultatives sauf men
 - quote : eyebrow, title, text, services[string]
 - zone : eyebrow, title, text, cities[string]
 - compare : eyebrow, title, intro, items[{before (url image AVANT), after (url image APRÈS), label}]  — COMPARATEUR avant/après avec un curseur glissant (idéal pour une galerie de transformations). N'utilise que des URLs d'images fournies.
+- image : image (url), alt, caption, variant ("wide" = pleine largeur du contenu, "full" = bord à bord)  — une GRANDE image seule, affichée en entier.
 - text : title, body
 - custom : html (HTML autonome, styles inline, pour un besoin vraiment spécifique)
 Champ commun facultatif : anchor (ancre de la section). Liens : "#ancre", "page:slug" (autre page), "tel:" (téléphone du site), "whatsapp:", ou URL https.

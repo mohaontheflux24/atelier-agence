@@ -209,6 +209,13 @@ const gallery: Renderer = (c, p, v) => {
   return `<div class="wrap">${c.head(p)}<div class="gallery"${c.f("images")}>${list.map((x, i) => fig(x, i, "cover")).join("")}</div></div>`;
 };
 
+const image: Renderer = (c, p, v) => {
+  const cap = s(p.caption) ? `<figcaption class="big-cap">${esc(p.caption)}</figcaption>` : "";
+  const img = c.img(p.image, p.alt || p.caption, "big-img-el", "Grande image", "image");
+  if (v === "full") return `<figure class="big-img big-full">${img}</figure>${cap ? `<div class="wrap">${cap}</div>` : ""}`;
+  return `<div class="wrap"><figure class="big-img">${img}${cap}</figure></div>`;
+};
+
 const compare: Renderer = (c, p) => {
   const items = arr(p.items);
   const one = (x: R, i: number) => `<figure class="ba-item"><div class="ba" data-ba style="--pos:50%">${c.img(x.after, x.label || "Après", "ba-after", "Photo APRÈS", `items.${i}.after`)}${c.img(x.before, x.label || "Avant", "ba-before", "Photo AVANT", `items.${i}.before`)}<span class="ba-tag ba-tag-b">Avant</span><span class="ba-tag ba-tag-a">Après</span><span class="ba-div"><span class="ba-grip"></span></span><input class="ba-range" type="range" min="0" max="100" value="50" aria-label="Glisser pour comparer avant et après"></div>${s(x.label) ? `<figcaption class="ba-cap">${esc(x.label)}</figcaption>` : ""}</figure>`;
@@ -355,7 +362,7 @@ const text: Renderer = (c, p, v) => `<div class="wrap ${v === "narrow" ? "narrow
 
 const custom: Renderer = (c, p) => `<div${c.f("html")}>${s(p.html)}</div>`;
 
-const RENDERERS: Record<string, Renderer> = { hero, about, services, pricing, menu, gallery, showcase, features, stats, testimonials, team, hours, contact, cta, faq, booking, quote, zone, compare, text, custom };
+const RENDERERS: Record<string, Renderer> = { hero, about, services, pricing, menu, gallery, showcase, features, stats, testimonials, team, hours, contact, cta, faq, booking, quote, zone, compare, image, text, custom };
 
 /** Luminance perçue d'une couleur hex (#rgb ou #rrggbb), entre 0 (noir) et 1 (blanc). */
 function luminance(hex: string): number {
@@ -559,6 +566,7 @@ figcaption{font-size:.88rem;color:var(--muted);margin-top:8px}.masonry{columns:3
 .ba-range::-webkit-slider-thumb{-webkit-appearance:none;width:46px;height:100%}
 .ba-range::-moz-range-thumb{width:46px;height:100%;border:0;background:transparent}
 .ba-item{margin:0}.ba-cap{margin-top:12px;text-align:center;font-family:var(--fh);font-weight:700;font-size:1.05rem;color:var(--text);line-height:1.2}
+.big-img{margin:0}.big-img-el{width:100%;height:auto;display:block;border-radius:var(--r)}.big-full{border-radius:0}.big-full .big-img-el{border-radius:0}.big-cap{margin-top:10px;text-align:center;color:var(--muted);font-size:.9rem}.big-img .ph{min-height:320px;border-radius:var(--r)}
 .sec-showcase{padding-bottom:0}.show-head{margin-bottom:clamp(16px,3vw,36px)}
 .show{display:grid;grid-template-columns:1fr 1fr;gap:clamp(24px,5vw,80px);align-items:start}
 .show-visual{position:relative;height:100%}
