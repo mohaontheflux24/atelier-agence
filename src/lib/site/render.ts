@@ -144,7 +144,13 @@ const about: Renderer = (c, p, v) => {
     const media = full
       ? `<div class="wrap"><div class="about-full">${c.img(p.image, p.title, "about-full-img", "Photo", "image")}</div></div>`
       : `<div class="wrap"><div class="media-wide">${c.img(p.image, p.title, "cover", "Photo", "image")}</div></div>`;
-    return `<div class="wrap narrow">${c.head(p)}<div class="prose"${c.f("text")}>${paras(p.text)}</div>${statsHtml}</div>${s(p.image) || c.editor ? media : ""}`;
+    const mediaHtml = s(p.image) || c.editor ? media : "";
+    const proseHtml = `<div class="wrap narrow"><div class="prose"${c.f("text")}>${paras(p.text)}</div>${statsHtml}</div>`;
+    // imageTop : photo d'abord, puis le texte en dessous.
+    if (bool(p.imageTop) || s(p.imagePosition) === "top") {
+      return `<div class="wrap narrow">${c.head(p)}</div>${mediaHtml}${proseHtml}`;
+    }
+    return `<div class="wrap narrow">${c.head(p)}<div class="prose"${c.f("text")}>${paras(p.text)}</div>${statsHtml}</div>${mediaHtml}`;
   }
   const mediaCol = full
     ? `<div class="about-full about-full-col">${c.img(p.image, p.title, "about-full-img", "Photo", "image")}</div>`
