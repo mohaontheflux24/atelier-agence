@@ -16,6 +16,28 @@ import { PropsEditor } from "./props-editor";
 import { aiEditSite, saveSiteDoc, listVersions, restoreVersion, saveAsTemplate, generateImages, aiReviewSite, aiApplyOps } from "@/app/actions/site";
 
 type ReviewIssue = { title: string; detail: string; severity: "haute" | "moyenne" | "basse" };
+
+/** Réduit une photo (max 1920 px, JPEG ~0.82) côté navigateur avant l'envoi. Garde l'original si la compression échoue ou n'aide pas. */
+async function compressImage(file: File): Promise<File> {
+  if (!/^image\/(jpeg|png|webp)$/.test(file.type)) return file;
+  try {
+    const bmp = await createImageBitmap(file);
+    const MAXDIM = 1920;
+    let w = bmp.width, h = bmp.height;
+    if (Math.max(w, h) > MAXDIM) { const r = MAXDIM / Math.max(w, h); w = Math.round(w * r); h = Math.round(h * r); }
+    const canvas = document.createElement("canvas");
+    canvas.width = w; canvas.height = h;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return file;
+    ctx.drawImage(bmp, 0, 0, w, h);
+    bmp.close?.();
+    const blob = await new Promise<Blob | null>((res) => canvas.toBlob(res, "image/jpeg", 0.82));
+    if (!blob || blob.size >= file.size) return file;
+    return new File([blob], file.name.replace(/\.\w+$/, "") + ".jpg", { type: "image/jpeg" });
+  } catch {
+    return file;
+  }
+}
 import { aiEditTemplate, saveTemplateDoc } from "@/app/actions/templates";
 import { uploadAssets, deleteAsset } from "@/app/actions/projects";
 
@@ -493,11 +515,14 @@ function ImagesPanel({ kind, projectId, assets, setAssets, imagesConfigured, onU
           if (e.target) e.target.value = "";
           if (!files.length) return;
           start(async () => {
+            // Compression : on réduit les photos (souvent très lourdes sur mobile) avant l'envoi.
+            if (files.length > 1) toast.info(`Préparation de ${files.length} photo(s)…`);
+            const prepared = await Promise.all(files.map(compressImage));
             // Envoi par petits paquets (sous la limite de 15 Mo) pour ne pas planter avec beaucoup de photos.
             const MAX = 11 * 1024 * 1024;
             const batches: File[][] = [];
             let cur: File[] = [], size = 0;
-            for (const file of files) {
+            for (const file of prepared) {
               if (cur.length && size + file.size > MAX) { batches.push(cur); cur = []; size = 0; }
               cur.push(file); size += file.size;
             }
