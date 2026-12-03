@@ -2,6 +2,7 @@ import type { Brief } from "../brief";
 import { findPreset, type SectorPreset } from "./presets";
 import { newId, type Page, type Section, type SiteDoc } from "./schema";
 import { fixAnchors } from "./patch";
+import { enforceReadableTheme } from "./colors";
 
 /**
  * Générateur STRUCTURÉ (sans IA) : construit un site cohérent à partir du brief,
@@ -203,7 +204,7 @@ export function generateLocalSite(input: GenerationInput): SiteDoc {
   }
   pages.push({ id: newId("p"), slug: "mentions-legales", title: "Mentions légales", inNav: false, seo: { ...seoBase("Mentions légales"), noindex: true }, sections: [sec("text", "narrow", { title: "Mentions légales", body: `${name}\n\nÉditeur du site : à compléter (raison sociale, SIRET, adresse, directeur de la publication).\n\nHébergeur : à compléter.\n\nDonnées personnelles : les informations envoyées via les formulaires servent uniquement à répondre à votre demande.` })] });
 
-  return colorizeDoc(fixAnchors({
+  return enforceReadableTheme(colorizeDoc(fixAnchors({
     version: 1,
     meta: {
       businessName: name, sector: preset.label, lang: "fr", tagline,
@@ -215,5 +216,5 @@ export function generateLocalSite(input: GenerationInput): SiteDoc {
     footer: { text: tagline, showHours: true, showContact: true, cta: null },
     floating: { call: !!b.phone, whatsapp: wantsWa && !!(b.whatsapp || b.phone) },
     pages,
-  }), input.baseDoc ? undefined : preset.palette);
+  }), input.baseDoc ? undefined : preset.palette));
 }

@@ -10,6 +10,7 @@ import { renderPage } from "@/lib/site/render";
 import { defaultSection, newId, SECTION_LABELS, SECTION_TYPES, SECTION_VARIANTS, STYLES, type Section, type SiteDoc, type Page } from "@/lib/site/schema";
 import { FONT_CHOICES } from "@/lib/site/presets";
 import { fixAnchors } from "@/lib/site/patch";
+import { enforceReadableColors } from "@/lib/site/colors";
 import { slugify } from "@/lib/utils";
 import { useConfirm, useToast } from "@/components/ui/feedback";
 import { PropsEditor } from "./props-editor";
@@ -46,8 +47,8 @@ type Device = "desktop" | "tablet" | "mobile";
 type Panel = "sections" | "pages" | "theme" | "infos" | "images";
 
 const SUGGESTIONS = [
-  "Rends le site beaucoup plus premium", "Change les couleurs en noir et or", "Fais une version plus moderne", "Ajoute une page tarifs",
-  "Ajoute une galerie de réalisations", "Ajoute un bouton de réservation", "Améliore le SEO de cette page", "Réécris le texte d'accueil, plus percutant",
+  "Rends le site plus premium", "Plus de couleur (palette du logo)", "Ajoute une page", "Ajoute une galerie de réalisations",
+  "Ajoute une FAQ", "Ajoute un bouton de réservation", "Rends ce texte plus percutant", "Améliore le SEO de cette page",
 ];
 
 export function SiteEditor({ kind, id, title, initialDoc, assets: initialAssets, aiConfigured, imagesConfigured, backHref }: {
@@ -232,6 +233,17 @@ export function SiteEditor({ kind, id, title, initialDoc, assets: initialAssets,
     });
   };
 
+  /* ---------- lisibilité (instantané, sans IA) ---------- */
+  const fixReadability = () => {
+    const d = docRef.current;
+    const colors = enforceReadableColors(d.theme.colors);
+    const changed = (Object.keys(colors) as (keyof typeof colors)[]).some((k) => colors[k] !== d.theme.colors[k]);
+    if (!changed) { toast.success("Les couleurs sont déjà lisibles 👍"); return; }
+    setReview(null);
+    commit({ ...d, theme: { ...d.theme, colors } });
+    setAiResult({ summary: "Lisibilité corrigée : contrastes du texte, des boutons et du pied de page ajustés (contenu inchangé).", errors: [] });
+  };
+
   /* ---------- images ---------- */
   const pickImage = (apply: (url: string) => void) => setPicker(() => apply);
 
@@ -340,6 +352,7 @@ export function SiteEditor({ kind, id, title, initialDoc, assets: initialAssets,
               {kind === "site" && (
                 <button type="button" disabled={aiPending || reviewPending} onClick={runReview} title="L'IA relit le site et repère les erreurs (lisibilité, textes vides, incohérences), puis vous propose de tout corriger." className="shrink-0 inline-flex items-center gap-1.5 rounded-full border border-accent/40 bg-accent-soft/60 px-2.5 py-1 text-[11.5px] font-medium text-accent hover:bg-accent-soft disabled:opacity-50">{reviewPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ClipboardCheck className="h-3.5 w-3.5" />}Analyser les erreurs</button>
               )}
+              <button type="button" disabled={aiPending} onClick={fixReadability} title="Corrige instantanément les contrastes (texte lisible, boutons visibles, pied de page) sans toucher au contenu. Immédiat, sans IA." className="shrink-0 inline-flex items-center gap-1.5 rounded-full border border-line px-2.5 py-1 text-[11.5px] font-medium text-ink-2 hover:text-ink disabled:opacity-50"><Palette className="h-3.5 w-3.5" />Corriger la lisibilité</button>
               {SUGGESTIONS.map((s) => <button key={s} disabled={aiPending} onClick={() => runAi(s)} className="shrink-0 rounded-full border border-line px-2.5 py-1 text-[11.5px] text-ink-2 hover:border-[#cfcec9] hover:text-ink disabled:opacity-50">{s}</button>)}
             </div>
           </div>

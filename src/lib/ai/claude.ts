@@ -4,6 +4,7 @@ import { z } from "zod";
 import { SECTION_TYPES, SECTION_VARIANTS, STYLES, safeParseSiteDoc, type SiteDoc } from "../site/schema";
 import { applyOps, fixAnchors, OpSchema, outline, type Op } from "../site/patch";
 import { findPreset, FONT_CHOICES, PRESETS } from "../site/presets";
+import { enforceReadableTheme } from "../site/colors";
 import { ICON_NAMES } from "../site/icons";
 import type { GenerationInput } from "../site/generate-local";
 
@@ -187,7 +188,7 @@ export async function generateSiteWithAI(input: GenerationInput): Promise<SiteDo
     try {
       candidate = extractJson(text);
       const parsed = safeParseSiteDoc(candidate);
-      if (parsed.success) return fixAnchors(parsed.data);
+      if (parsed.success) return enforceReadableTheme(fixAnchors(parsed.data));
       problem = parsed.error.issues.slice(0, 8).map((i) => `${i.path.join(".")} : ${i.message}`).join("\n");
     } catch (e) {
       problem = e instanceof Error ? e.message : "JSON invalide";
@@ -238,6 +239,8 @@ Tu réponds par une liste d'OPÉRATIONS CIBLÉES, jamais par le document complet
 
 Principe absolu : préserve tout ce qui n'est pas concerné. Si l'on demande la couleur d'un bouton, ne touche qu'à cette couleur. Pour "rends le site plus premium", ajuste le thème (style, palette, typographies, densité), éventuellement quelques variantes et les textes d'accroche — mais conserve le contenu métier (services, prix, horaires, coordonnées).
 
+TEXTE EXACT (verbatim) — RÈGLE PRIORITAIRE : quand l'instruction fournit un texte précis à placer (entre guillemets, après "écris exactement", ou un contenu manifestement copié-collé par le client), reprends-le MOT POUR MOT dans la valeur. N'améliore pas, ne résume pas, ne reformule pas, ne traduis pas, ne "corriges" pas la ponctuation ni la casse. Place-le dans le bon champ (title, description, text, q, a…). Si ce texte décrit PLUSIEURS éléments (plusieurs services, plusieurs prestations, plusieurs questions/réponses), crée UN élément par item (un objet par service, une paire q/a par question) plutôt que de tout entasser dans un seul champ. N'ajoute aucun élément, titre ou phrase que l'instruction n'a pas demandé.
+
 Opérations (JSON) :
 - {"op":"set","path":"…","value":…}        remplace une valeur (objet, tableau, chaîne…)
 - {"op":"insert","path":"…liste","index":n,"value":…}   insère dans une liste (index omis = à la fin)
@@ -259,7 +262,9 @@ ${HONESTY}
 ${PROPS_REFERENCE}
 Contraintes thème : style parmi [${STYLES.join(", ")}], couleurs en hexadécimal, polices Google Fonts (ex : ${FONT_CHOICES.slice(0, 14).join(", ")}…).
 
-Réponds UNIQUEMENT avec : {"summary":"ce que tu as changé, en une ou deux phrases","ops":[…]}`;
+COMPTE-RENDU (summary) : rédige un bilan CONCRET et lisible par un non-technicien, en français, qui liste ce que tu as fait page par page — ex. « Page Services : 2 prestations ajoutées (Suivi après projet, Chambre évolutive). Pied de page : bouton vers la FAQ ajouté. » N'emploie jamais de termes techniques (ops, id, path, JSON). Si une partie de la demande n'a PAS pu être réalisée (image non fournie, élément introuvable, demande ambiguë), dis-le explicitement à la fin du summary, en clair (« ⚠️ Je n'ai pas trouvé d'image à placer : ajoutez-la via l'onglet Images. »).
+
+Réponds UNIQUEMENT avec : {"summary":"bilan concret page par page (voir ci-dessus)","ops":[…]}`;
 }
 
 export async function editSiteWithAI(
@@ -284,7 +289,7 @@ export async function editSiteWithAI(
       const parsed = EditResponse.safeParse(extractJson(text));
       if (parsed.success) {
         const r = applyOps(doc, parsed.data.ops);
-        if (r.applied > 0 || parsed.data.ops.length === 0) return { doc: r.doc, summary: parsed.data.summary, ops: parsed.data.ops, errors: r.errors };
+        if (r.applied > 0 || parsed.data.ops.length === 0) return { doc: enforceReadableTheme(r.doc), summary: parsed.data.summary, ops: parsed.data.ops, errors: r.errors };
         problem = r.errors.join("\n");
       } else problem = parsed.error.issues.slice(0, 6).map((i) => `${i.path.join(".")} : ${i.message}`).join("\n");
     } catch (e) {

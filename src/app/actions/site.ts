@@ -14,6 +14,7 @@ import { ensureLegalPages } from "@/lib/site/legal";
 import { safeParseSiteDoc, type SiteDoc } from "@/lib/site/schema";
 import { aiStatus, editSiteWithAI, generateSiteWithAI, analyzeSeoWithAI, writeTextWithAI, reviewSiteWithAI, type ReviewIssue } from "@/lib/ai/claude";
 import { applyOps, type Op } from "@/lib/site/patch";
+import { enforceReadableTheme } from "@/lib/site/colors";
 import { buildImagePrompt, getImageProvider, type ImageSize } from "@/lib/images/provider";
 
 const MAX_VERSIONS = 120;
@@ -155,10 +156,11 @@ export async function aiApplyOps(projectId: string, docJson: string, opsJson: st
     if (!parsed.success) return { ok: false, message: "Document courant invalide" };
     const r = applyOps(parsed.data, JSON.parse(opsJson) as Op[]);
     if (!r.applied) return { ok: false, message: r.errors[0] ?? "Aucune correction à appliquer" };
-    await saveDoc(projectId, r.doc, label, "AI_EDIT");
+    const doc = enforceReadableTheme(r.doc);
+    await saveDoc(projectId, doc, label, "AI_EDIT");
     const p = await db.project.findUniqueOrThrow({ where: { id: projectId } });
     await logActivity("SITE_EDITED", `Corrections automatiques appliquées (${r.applied})`, { projectId, clientId: p.clientId });
-    return { ok: true, message: `${r.applied} correction(s) appliquée(s)${r.errors.length ? `, ${r.errors.length} ignorée(s)` : ""}`, data: { doc: r.doc, applied: r.applied, errors: r.errors } };
+    return { ok: true, message: `${r.applied} correction(s) appliquée(s)${r.errors.length ? `, ${r.errors.length} ignorée(s)` : ""}`, data: { doc, applied: r.applied, errors: r.errors } };
   });
 }
 
@@ -171,7 +173,7 @@ export async function applySiteOps(projectId: string, opsJson: string, label: st
     if (!parsed.success) return { ok: false, message: "Site invalide" };
     const r = applyOps(parsed.data, JSON.parse(opsJson) as Op[]);
     if (!r.applied) return { ok: false, message: r.errors[0] ?? "Aucune modification appliquée" };
-    await saveDoc(projectId, r.doc, label, "AI_EDIT");
+    await saveDoc(projectId, enforceReadableTheme(r.doc), label, "AI_EDIT");
     revalidatePath(`/seo/${projectId}`);
     return { ok: true, message: `${r.applied} correction(s) appliquée(s)${r.errors.length ? `, ${r.errors.length} ignorée(s)` : ""}` };
   });
