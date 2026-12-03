@@ -118,7 +118,7 @@ export const SiteDocSchema = z.object({
     logo: z.string().default(""),
     cta: z.object({ label: z.string(), href: z.string() }).nullable().default(null),
   }),
-  footer: z.object({ text: z.string().default(""), showHours: z.boolean().default(true) }),
+  footer: z.object({ text: z.string().default(""), showHours: z.boolean().default(true), showContact: z.boolean().default(true) }),
   floating: z.object({ call: z.boolean().default(true), whatsapp: z.boolean().default(false) }),
   pages: z.array(PageSchema).min(1),
 });

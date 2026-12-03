@@ -386,9 +386,14 @@ function footer(c: Ctx): string {
   const d = c.doc;
   const socials = Object.entries(d.meta.socials || {}).filter(([, v]) => v && /^https?:\/\//.test(v));
   const year = new Date().getFullYear();
+  const showContact = d.footer.showContact !== false;
+  const contactPage = d.pages.find((p) => p.slug === "contact");
+  const contactCol = showContact
+    ? contactInfo(c)
+    : `${d.meta.city ? `<p class="muted">${esc(d.meta.city)}</p>` : ""}${contactPage ? `<a class="btn btn-ghost btn-sm" href="${esc(c.o.pageHref("contact"))}">Nous contacter</a>` : ""}`;
   return `<footer class="site-f"><div class="wrap f-grid">
 <div><p class="logo-txt">${esc(d.meta.businessName)}</p>${d.footer.text ? `<p class="muted">${txt(d.footer.text)}</p>` : d.meta.tagline ? `<p class="muted">${esc(d.meta.tagline)}</p>` : ""}</div>
-<div>${contactInfo(c)}</div>
+<div>${contactCol}</div>
 <div>${d.footer.showHours && d.meta.hours.length ? hoursTable(c) : ""}${socials.length ? `<p class="socials">${socials.map(([k, v]) => `<a href="${safeHref(v)}" target="_blank" rel="noopener">${esc(k.charAt(0).toUpperCase() + k.slice(1))}</a>`).join("")}</p>` : ""}</div>
 </div><div class="wrap f-bottom"><span>© ${year} ${esc(d.meta.businessName)}</span><span>${d.pages.filter((p) => !p.inNav && p.slug).map((p) => `<a href="${esc(c.o.pageHref(p.slug))}">${esc(p.title)}</a>`).join(" · ")}</span></div></footer>`;
 }
