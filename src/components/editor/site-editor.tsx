@@ -507,6 +507,11 @@ function InfosPanel({ doc, commit, onPickImage }: { doc: SiteDoc; commit: (d: Si
         <label><span className="label">Lien</span><input className="field h-8 text-[12px]" defaultValue={doc.nav.cta?.href ?? ""} onBlur={(e) => doc.nav.cta && commit({ ...doc, nav: { ...doc.nav, cta: { ...doc.nav.cta, href: e.target.value } } })} placeholder="page:contact" /></label>
       </div>
       <label className="block"><span className="label">Texte du pied de page</span><textarea className="field text-[13px]" rows={2} defaultValue={doc.footer.text} onBlur={(e) => commit({ ...doc, footer: { ...doc.footer, text: e.target.value } })} /></label>
+      <div className="grid grid-cols-2 gap-2">
+        <label><span className="label">Bouton du pied de page</span><input className="field h-8 text-[12.5px]" defaultValue={doc.footer.cta?.label ?? ""} onBlur={(e) => commit({ ...doc, footer: { ...doc.footer, cta: e.target.value ? { label: e.target.value, href: doc.footer.cta?.href ?? "page:faq" } : null } })} placeholder="Ex. Voir la FAQ" /></label>
+        <label><span className="label">Lien</span><input className="field h-8 text-[12px]" defaultValue={doc.footer.cta?.href ?? ""} onBlur={(e) => doc.footer.cta && commit({ ...doc, footer: { ...doc.footer, cta: { ...doc.footer.cta, href: e.target.value } } })} placeholder="page:faq" /></label>
+      </div>
+      <p className="text-[11px] text-mute">Si un bouton est défini, il remplace le texte du pied de page. Lien vers une page : <code>page:faq</code>.</p>
       <label className="flex items-center gap-2 text-[12.5px]"><input type="checkbox" checked={doc.floating.call} onChange={(e) => commit({ ...doc, floating: { ...doc.floating, call: e.target.checked } })} />Bouton d&apos;appel flottant (mobile)</label>
       <label className="flex items-center gap-2 text-[12.5px]"><input type="checkbox" checked={doc.floating.whatsapp} onChange={(e) => commit({ ...doc, floating: { ...doc.floating, whatsapp: e.target.checked } })} />Bouton WhatsApp flottant</label>
     </div>

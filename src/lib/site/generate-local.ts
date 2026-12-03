@@ -212,7 +212,7 @@ export function generateLocalSite(input: GenerationInput): SiteDoc {
     },
     theme,
     nav: { logoText: name, logo: input.logoUrl ?? "", cta: primaryCta.href.startsWith("#") && pages.length > 1 ? { label: primaryCta.label, href: wantsBooking ? "page:reservation" : "page:contact" } : null },
-    footer: { text: tagline, showHours: true, showContact: true },
+    footer: { text: tagline, showHours: true, showContact: true, cta: null },
     floating: { call: !!b.phone, whatsapp: wantsWa && !!(b.whatsapp || b.phone) },
     pages,
   }), input.baseDoc ? undefined : preset.palette);

@@ -109,7 +109,7 @@ const DOC_SHAPE = `Format SiteDoc (JSON strict) :
  "meta": {"businessName","sector","lang":"fr","tagline","phone","whatsapp","email","address","city","postalCode","areaServed":[string],"hours":[{"day","hours"}],"socials":{"instagram":"https://…",…},"schemaType":"type schema.org (ex: BarberShop, Plumber, Restaurant)","siteUrl":"","favicon":""},
  "theme": {"style": un de [${STYLES.join(", ")}], "colors": {"bg","surface","text","muted","primary","onPrimary","accent","border"} (hexadécimal #RRGGBB, contraste AA garanti entre text/bg et onPrimary/primary), "fonts": {"heading","body"} (Google Fonts, de préférence parmi : ${FONT_CHOICES.join(", ")}), "radius": "none|sm|md|lg|full", "buttonStyle": "solid|outline|pill", "headerStyle": "solid|transparent|centered", "density": "compact|normal|airy", "animations": boolean},
  "nav": {"logoText","logo":"(url fournie ou vide)","cta": {"label","href"} | null},
- "footer": {"text","showHours": true,"showContact": true (mettre false pour NE PAS répéter téléphone/email dans le pied de page — utile si le contact ne doit figurer que sur la page Contact)},
+ "footer": {"text","showHours": true,"showContact": true (mettre false pour NE PAS répéter téléphone/email dans le pied de page — utile si le contact ne doit figurer que sur la page Contact), "cta": {"label":"...","href":"page:slug"} ou null (bouton affiché dans le pied de page À LA PLACE du texte — ex. un bouton vers la page FAQ avec href "page:faq")},
  "floating": {"call": boolean, "whatsapp": boolean},
  "pages": [{"id","slug" ("" pour l'accueil, sinon kebab-case),"title" (libellé du menu),"inNav": boolean,"seo": {"title" (≤ 60 car.),"description" (≤ 155 car.),"keywords":[string],"ogImage":"","noindex": false},"sections":[Section…]}]
 }`;
