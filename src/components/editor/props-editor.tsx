@@ -18,6 +18,8 @@ const LABELS: Record<string, string> = {
 };
 const LONG = new Set(["text", "body", "description", "subtitle", "intro", "a", "quote", "html", "note"]);
 const IMAGE = new Set(["image", "src", "logo", "favicon", "ogImage", "before", "after"]);
+/** Clés dont un tableau est une simple liste de textes (sinon = liste d'éléments : images, items…). */
+const STRING_ARRAYS = new Set(["badges", "keywords", "cities", "services", "tags", "areaServed"]);
 
 function blankLike(v: V): V {
   if (typeof v === "string") return "";
@@ -73,7 +75,9 @@ function FieldFor({ k, v, path, onChange, onPickImage }: { k: string; v: V; path
     );
   }
   if (Array.isArray(v)) {
-    if (v.every((x) => typeof x === "string")) {
+    // Un tableau VIDE : on décide d'après la clé (sinon une galerie vide s'affiche comme un champ texte).
+    const isStringArray = v.length ? v.every((x) => typeof x === "string") : STRING_ARRAYS.has(k);
+    if (isStringArray) {
       return <label className="block"><span className="label">{LABELS[k] ?? k}</span><textarea id={id} className="field text-[13px]" rows={Math.min(8, Math.max(2, v.length + 1))} value={(v as string[]).join("\n")} onChange={(e) => onChange(e.target.value.split("\n"))} onBlur={(e) => onChange(e.target.value.split("\n").map((x) => x.trim()).filter(Boolean))} /></label>;
     }
     return <ArrayField k={k} v={v as Obj[]} path={path} onChange={onChange} onPickImage={onPickImage} />;
