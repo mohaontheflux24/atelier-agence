@@ -443,7 +443,7 @@ export function themeCss(t: Theme): string {
   const sp = t.density === "compact" ? "clamp(48px,7vw,80px)" : t.density === "airy" ? "clamp(80px,12vw,160px)" : "clamp(64px,9vw,120px)";
   const btnR = t.buttonStyle === "pill" ? "999px" : RADIUS[t.radius];
   const st = STYLE_CSS[t.style] ?? "";
-  return `:root{--bg:${c.bg};--surface:${c.surface};--text:${c.text};--muted:${c.muted};--primary:${c.primary};--on-primary:${c.onPrimary};--accent:${c.accent};--border:${c.border};--r:${RADIUS[t.radius]};--btn-r:${btnR};--fh:${fontFamily(t.fonts.heading, headingFallback)};--fb:${fontFamily(t.fonts.body, "system-ui, sans-serif")};--sp:${sp};--hw:700;--ht:none;--hls:-0.02em;--wrap:1180px}
+  return `:root{color-scheme:light only;--bg:${c.bg};--surface:${c.surface};--text:${c.text};--muted:${c.muted};--primary:${c.primary};--on-primary:${c.onPrimary};--accent:${c.accent};--border:${c.border};--r:${RADIUS[t.radius]};--btn-r:${btnR};--fh:${fontFamily(t.fonts.heading, headingFallback)};--fb:${fontFamily(t.fonts.body, "system-ui, sans-serif")};--sp:${sp};--hw:700;--ht:none;--hls:-0.02em;--wrap:1180px}
 ${BASE_CSS}
 ${t.buttonStyle === "outline" ? ".btn-primary{background:transparent;color:var(--primary);border-color:var(--primary)}.btn-primary:hover{background:var(--primary);color:var(--on-primary)}" : ""}
 ${st}
@@ -584,7 +584,7 @@ export function renderPage(doc: SiteDoc, pageId: string | null, o: RenderOptions
   const ogUrl = og && o.assetUrl ? o.assetUrl(og) : og;
   const body = page.sections.map((sec) => renderSection(c, sec)).join("\n");
   const editor = o.mode === "editor";
-  let html = `<!doctype html><html lang="${esc(doc.meta.lang || "fr")}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  let html = `<!doctype html><html lang="${esc(doc.meta.lang || "fr")}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light only">
 <title>${esc(title)}</title>${desc ? `<meta name="description" content="${esc(desc)}">` : ""}
 ${page.seo.noindex || o.mode === "preview" ? '<meta name="robots" content="noindex,nofollow">' : ""}
 ${canonical ? `<link rel="canonical" href="${esc(canonical)}">` : ""}
