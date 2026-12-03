@@ -211,7 +211,7 @@ const gallery: Renderer = (c, p, v) => {
 
 const compare: Renderer = (c, p) => {
   const items = arr(p.items);
-  const one = (x: R, i: number) => `<figure class="ba" data-ba style="--pos:50%">${c.img(x.after, x.label || "Après", "ba-after", "Photo APRÈS", `items.${i}.after`)}${c.img(x.before, x.label || "Avant", "ba-before", "Photo AVANT", `items.${i}.before`)}<span class="ba-tag ba-tag-b">Avant</span><span class="ba-tag ba-tag-a">Après</span><span class="ba-div"><span class="ba-grip"></span></span><input class="ba-range" type="range" min="0" max="100" value="50" aria-label="Glisser pour comparer avant et après">${s(x.label) ? `<figcaption>${esc(x.label)}</figcaption>` : ""}</figure>`;
+  const one = (x: R, i: number) => `<figure class="ba-item"><div class="ba" data-ba style="--pos:50%">${c.img(x.after, x.label || "Après", "ba-after", "Photo APRÈS", `items.${i}.after`)}${c.img(x.before, x.label || "Avant", "ba-before", "Photo AVANT", `items.${i}.before`)}<span class="ba-tag ba-tag-b">Avant</span><span class="ba-tag ba-tag-a">Après</span><span class="ba-div"><span class="ba-grip"></span></span><input class="ba-range" type="range" min="0" max="100" value="50" aria-label="Glisser pour comparer avant et après"></div>${s(x.label) ? `<figcaption class="ba-cap">${esc(x.label)}</figcaption>` : ""}</figure>`;
   return `<div class="wrap">${c.head(p)}<div class="ba-grid"${c.f("items")}>${items.map(one).join("")}</div></div>`;
 };
 
@@ -558,7 +558,7 @@ figcaption{font-size:.88rem;color:var(--muted);margin-top:8px}.masonry{columns:3
 .ba-range{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:ew-resize;-webkit-appearance:none;appearance:none;background:transparent;z-index:5}
 .ba-range::-webkit-slider-thumb{-webkit-appearance:none;width:46px;height:100%}
 .ba-range::-moz-range-thumb{width:46px;height:100%;border:0;background:transparent}
-.ba figcaption{position:absolute;bottom:10px;left:12px;color:#fff;font-size:.85rem;font-weight:600;text-shadow:0 1px 4px rgba(0,0,0,.6);pointer-events:none;z-index:3}
+.ba-item{margin:0}.ba-cap{margin-top:12px;text-align:center;font-family:var(--fh);font-weight:700;font-size:1.05rem;color:var(--text);line-height:1.2}
 .sec-showcase{padding-bottom:0}.show-head{margin-bottom:clamp(16px,3vw,36px)}
 .show{display:grid;grid-template-columns:1fr 1fr;gap:clamp(24px,5vw,80px);align-items:start}
 .show-visual{position:relative;height:100%}
