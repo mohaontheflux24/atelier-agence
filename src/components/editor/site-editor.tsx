@@ -70,6 +70,7 @@ export function SiteEditor({ kind, id, title, initialDoc, assets: initialAssets,
   const [mobilePanel, setMobilePanel] = useState<null | "left" | "right">(null);
   const iframe = useRef<HTMLIFrameElement>(null);
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const hasPendingRef = useRef(false);
   const docRef = useRef(doc);
   docRef.current = doc;
 
@@ -81,14 +82,24 @@ export function SiteEditor({ kind, id, title, initialDoc, assets: initialAssets,
     setStatus("saving");
     const json = JSON.stringify(docRef.current);
     const r = kind === "site" ? await saveSiteDoc(id, json, label) : await saveTemplateDoc(id, json, label);
-    if (r.ok) { setStatus("saved"); if (label) toast.success(r.message || "Version enregistrée"); }
+    if (r.ok) { hasPendingRef.current = false; setStatus("saved"); if (label) toast.success(r.message || "Version enregistrée"); }
     else { setStatus("error"); toast.error(r.message); }
   }, [id, kind, toast]);
 
+  // Sauvegarde immédiate (sans attendre le délai), déclenchée quand on quitte l'éditeur.
+  const flushSave = useCallback(() => {
+    if (!hasPendingRef.current) return;
+    hasPendingRef.current = false;
+    if (saveTimer.current) { clearTimeout(saveTimer.current); saveTimer.current = null; }
+    const json = JSON.stringify(docRef.current);
+    if (kind === "site") void saveSiteDoc(id, json); else void saveTemplateDoc(id, json);
+  }, [id, kind]);
+
   const scheduleSave = useCallback(() => {
+    hasPendingRef.current = true;
     setStatus("dirty");
     if (saveTimer.current) clearTimeout(saveTimer.current);
-    saveTimer.current = setTimeout(() => persist(), 1200);
+    saveTimer.current = setTimeout(() => persist(), 1000);
   }, [persist]);
 
   const commit = useCallback((next: SiteDoc, opts: { save?: boolean } = {}) => {
@@ -120,11 +131,23 @@ export function SiteEditor({ kind, id, title, initialDoc, assets: initialAssets,
       if (mod && e.key.toLowerCase() === "s") { e.preventDefault(); persist(); }
       else if (mod && e.key.toLowerCase() === "z" && !typing) { e.preventDefault(); if (e.shiftKey) redo(); else undo(); }
     };
-    const beforeUnload = (e: BeforeUnloadEvent) => { if (status === "dirty" || status === "saving") e.preventDefault(); };
+    const beforeUnload = (e: BeforeUnloadEvent) => { if (hasPendingRef.current) e.preventDefault(); };
     window.addEventListener("keydown", k);
     window.addEventListener("beforeunload", beforeUnload);
     return () => { window.removeEventListener("keydown", k); window.removeEventListener("beforeunload", beforeUnload); };
   }, [undo, redo, persist, status]);
+
+  // Enregistre immédiatement dès qu'on quitte l'éditeur : onglet masqué, fermeture, ou navigation interne (Retour, changement de page).
+  useEffect(() => {
+    const onHide = () => { if (document.visibilityState === "hidden") flushSave(); };
+    document.addEventListener("visibilitychange", onHide);
+    window.addEventListener("pagehide", flushSave);
+    return () => {
+      document.removeEventListener("visibilitychange", onHide);
+      window.removeEventListener("pagehide", flushSave);
+      flushSave(); // navigation interne (démontage du composant)
+    };
+  }, [flushSave]);
 
   /* ---------- helpers de mutation ---------- */
   const updatePage = (pid: string, fn: (p: Page) => Page) => commit({ ...doc, pages: doc.pages.map((p) => (p.id === pid ? fn(p) : p)) });
