@@ -14,9 +14,10 @@ const LABELS: Record<string, string> = {
   images: "Images", src: "Image", alt: "Texte alternatif", caption: "Légende", stats: "Chiffres", value: "Valeur", quote: "Citation", author: "Auteur", role: "Rôle", rating: "Note /5",
   members: "Membres", showForm: "Afficher le formulaire", showMap: "Afficher la carte", formTitle: "Titre du formulaire", q: "Question", a: "Réponse", externalUrl: "Lien de réservation externe",
   buttonLabel: "Libellé du bouton", services: "Prestations proposées (une par ligne)", cities: "Villes (une par ligne)", html: "HTML", anchor: "Ancre", signature: "Signature",
+  before: "Photo AVANT", after: "Photo APRÈS", imageFit: "Cadrage image (cover/contain)", imageTop: "Photo au-dessus du texte", showContact: "Afficher le contact",
 };
 const LONG = new Set(["text", "body", "description", "subtitle", "intro", "a", "quote", "html", "note"]);
-const IMAGE = new Set(["image", "src", "logo", "favicon", "ogImage"]);
+const IMAGE = new Set(["image", "src", "logo", "favicon", "ogImage", "before", "after"]);
 
 function blankLike(v: V): V {
   if (typeof v === "string") return "";

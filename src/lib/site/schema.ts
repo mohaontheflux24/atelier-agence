@@ -7,7 +7,7 @@ import { z } from "zod";
 
 export const SECTION_TYPES = [
   "hero", "about", "services", "pricing", "menu", "gallery", "showcase", "features", "stats", "testimonials",
-  "team", "hours", "contact", "cta", "faq", "booking", "quote", "zone", "text", "custom",
+  "team", "hours", "contact", "cta", "faq", "booking", "quote", "zone", "compare", "text", "custom",
 ] as const;
 export type SectionType = (typeof SECTION_TYPES)[number];
 
@@ -30,6 +30,7 @@ export const SECTION_VARIANTS: Record<SectionType, string[]> = {
   booking: ["form", "external"],
   quote: ["form", "steps"],
   zone: ["list", "chips"],
+  compare: ["slider"],
   text: ["default", "narrow"],
   custom: ["default"],
 };
@@ -37,7 +38,7 @@ export const SECTION_VARIANTS: Record<SectionType, string[]> = {
 export const SECTION_LABELS: Record<SectionType, string> = {
   hero: "En-tête (hero)", about: "À propos", services: "Services", pricing: "Tarifs", menu: "Menu / carte",
   gallery: "Galerie", showcase: "Immersive (au défilement)", features: "Points forts", stats: "Chiffres clés", testimonials: "Avis clients", team: "Équipe",
-  hours: "Horaires", contact: "Contact", cta: "Appel à l'action", faq: "FAQ", booking: "Réservation",
+  hours: "Horaires", contact: "Contact", cta: "Appel à l'action", faq: "FAQ", booking: "Réservation", compare: "Avant / Après (curseur)",
   quote: "Demande de devis", zone: "Zone d'intervention", text: "Texte libre", custom: "HTML personnalisé",
 };
 
@@ -160,6 +161,7 @@ export function defaultSection(type: SectionType): Section {
     booking: { title: "Réserver", text: "", externalUrl: "", services: [] },
     quote: { title: "Demander un devis", text: "Réponse rapide, sans engagement.", services: [] },
     zone: { title: "Zone d'intervention", text: "", cities: [] },
+    compare: { title: "Avant / après", intro: "Glissez le curseur pour voir la transformation.", items: [{ before: "", after: "", label: "" }] },
     text: { title: "", body: "" },
     custom: { html: "<div style=\"padding:48px;text-align:center\">Bloc HTML</div>" },
   };
