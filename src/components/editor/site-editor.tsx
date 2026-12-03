@@ -283,13 +283,13 @@ export function SiteEditor({ kind, id, title, initialDoc, assets: initialAssets,
                 )}
               </div>
             )}
-            <form onSubmit={(e) => { e.preventDefault(); runAi(prompt); }} className="flex items-center gap-2">
+            <form onSubmit={(e) => { e.preventDefault(); runAi(prompt); }} className="flex items-end gap-2">
               <div className="relative min-w-0 flex-1">
-                <Sparkles className={cn("pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2", aiConfigured ? "text-accent" : "text-faint")} />
-                <input value={prompt} onChange={(e) => setPrompt(e.target.value)} disabled={aiPending} placeholder={aiConfigured ? (section ? `Instruction pour la section « ${SECTION_LABELS[section.type]} » ou pour tout le site…` : "Décrivez la modification : « change les couleurs en noir et or », « ajoute une page tarifs »…") : "IA non configurée — ajoutez ANTHROPIC_API_KEY pour modifier le site en langage naturel"} className="field h-10 pl-9 pr-24 text-[13.5px]" />
-                {section && <button type="button" onClick={() => setSelected(null)} className="absolute right-2 top-1/2 inline-flex -translate-y-1/2 items-center gap-1 rounded-md bg-canvas px-1.5 py-0.5 text-[11px] text-ink-2 hover:bg-hover">{SECTION_LABELS[section.type]}<X className="h-3 w-3" /></button>}
+                <Sparkles className={cn("pointer-events-none absolute left-3 top-3 h-4 w-4", aiConfigured ? "text-accent" : "text-faint")} />
+                <textarea value={prompt} onChange={(e) => setPrompt(e.target.value)} onKeyDown={(e) => { if ((e.metaKey || e.ctrlKey) && e.key === "Enter") { e.preventDefault(); runAi(prompt); } }} disabled={aiPending} rows={Math.min(8, Math.max(1, prompt.split("\n").length))} placeholder={aiConfigured ? (section ? `Instruction pour la section « ${SECTION_LABELS[section.type]} » ou pour tout le site…` : "Décrivez la modification (vous pouvez coller un long texte)…") : "IA non configurée — ajoutez ANTHROPIC_API_KEY pour modifier le site en langage naturel"} className="scroll-thin w-full resize-none rounded-[9px] border border-line bg-white py-2.5 pl-9 pr-24 text-[13.5px] leading-snug text-ink transition-colors placeholder:text-faint focus:border-accent focus:outline-none" />
+                {section && <button type="button" onClick={() => setSelected(null)} className="absolute right-2 top-2 inline-flex items-center gap-1 rounded-md bg-canvas px-1.5 py-0.5 text-[11px] text-ink-2 hover:bg-hover">{SECTION_LABELS[section.type]}<X className="h-3 w-3" /></button>}
               </div>
-              <button type="submit" disabled={aiPending || !prompt.trim()} className="inline-flex h-10 items-center gap-1.5 rounded-[9px] bg-accent px-4 text-[13px] font-medium text-white hover:bg-accent-2 disabled:opacity-50">{aiPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <CornerDownLeft className="h-4 w-4" />}<span className="hidden sm:inline">{aiPending ? "L'IA modifie…" : "Appliquer"}</span></button>
+              <button type="submit" disabled={aiPending || !prompt.trim()} className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-[9px] bg-accent px-4 text-[13px] font-medium text-white hover:bg-accent-2 disabled:opacity-50">{aiPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <CornerDownLeft className="h-4 w-4" />}<span className="hidden sm:inline">{aiPending ? "L'IA modifie…" : "Appliquer"}</span></button>
             </form>
             <div className="scroll-thin mt-2 flex items-center gap-1.5 overflow-x-auto">
               {kind === "site" && (
