@@ -270,16 +270,19 @@ Réponds UNIQUEMENT avec : {"summary":"bilan concret page par page (voir ci-dess
 export async function editSiteWithAI(
   doc: SiteDoc,
   instruction: string,
-  ctx: { pageId?: string | null; sectionId?: string | null; images?: { url: string; alt: string }[] },
+  ctx: { pageId?: string | null; sectionId?: string | null; images?: { url: string; alt: string }[]; clientMode?: boolean },
 ): Promise<{ doc: SiteDoc; summary: string; ops: Op[]; errors: string[] }> {
   const focus = [
     ctx.pageId ? `Page affichée dans l'éditeur : id=${ctx.pageId} (slug "${doc.pages.find((p) => p.id === ctx.pageId)?.slug || "home"}")` : "",
     ctx.sectionId ? `Section sélectionnée : id=${ctx.sectionId} (si l'instruction est locale, elle porte sur cette section)` : "",
   ].filter(Boolean).join("\n");
+  const instrBlock = ctx.clientMode
+    ? `MESSAGE CLIENT BRUT — l'agence te transmet ci-dessous le message d'un CLIENT FINAL (non technique), tel qu'il l'a écrit (souvent par WhatsApp). Interprète son INTENTION et applique les changements. Le client peut : demander plusieurs choses à la fois, être informel ou approximatif, parler du site à la 3e personne (« la page », « son site », « elle veut… »), écrire avec des fautes. Ignore les formules de politesse et le hors-sujet. Pour CHAQUE demande claire, fais la modification correspondante. Si un texte précis est fourni, place-le mot pour mot (règle TEXTE EXACT). Si une demande est trop vague pour agir sans risque de casser le site, ne la fais pas et explique-le simplement dans le summary. Si une demande nécessite une image non fournie, signale-le dans le summary (« ajoutez la photo via l'onglet Images »).\n\nMessage du client :\n"""\n${instruction}\n"""`
+    : `Instruction : ${instruction}`;
   const messages: Anthropic.Beta.Messages.BetaMessageParam[] = [
     {
       role: "user",
-      content: `Plan du site :\n${outline(doc)}\n\nDocument complet :\n${JSON.stringify(doc)}\n\n${focus}\nImages disponibles : ${JSON.stringify(ctx.images ?? [])}\n\nInstruction : ${instruction}`,
+      content: `Plan du site :\n${outline(doc)}\n\nDocument complet :\n${JSON.stringify(doc)}\n\n${focus}\nImages disponibles : ${JSON.stringify(ctx.images ?? [])}\n\n${instrBlock}`,
     },
   ];
   let text = await callClaude({ system: editSystem(), messages, effort: "medium", maxTokens: 32000 });

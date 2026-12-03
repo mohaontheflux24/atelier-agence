@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import {
   ArrowLeft, Monitor, Tablet, Smartphone, Undo2, Redo2, History, Sparkles, Loader2, Plus, Copy, Trash2, Eye, EyeOff, ArrowUp, ArrowDown,
-  Layers, FileText, Palette, Info, ImageIcon, Save, ExternalLink, X, Check, Upload, Wand2, LayoutTemplate, CornerDownLeft, ClipboardCheck,
+  Layers, FileText, Palette, Info, ImageIcon, Save, ExternalLink, X, Check, Upload, Wand2, LayoutTemplate, CornerDownLeft, ClipboardCheck, MessageSquare, Search, Download,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { renderPage } from "@/lib/site/render";
@@ -11,6 +11,7 @@ import { defaultSection, newId, SECTION_LABELS, SECTION_TYPES, SECTION_VARIANTS,
 import { FONT_CHOICES } from "@/lib/site/presets";
 import { fixAnchors } from "@/lib/site/patch";
 import { enforceReadableColors } from "@/lib/site/colors";
+import { auditSite, type AuditIssue } from "@/lib/site/audit";
 import { slugify } from "@/lib/utils";
 import { useConfirm, useToast } from "@/components/ui/feedback";
 import { PropsEditor } from "./props-editor";
@@ -41,6 +42,8 @@ async function compressImage(file: File): Promise<File> {
 }
 import { aiEditTemplate, saveTemplateDoc } from "@/app/actions/templates";
 import { uploadAssets, deleteAsset } from "@/app/actions/projects";
+import { stockSearch, importStockPhoto } from "@/app/actions/stock";
+import type { StockPhoto } from "@/lib/images/pexels";
 
 type Asset = { id: string; url: string; alt: string; kind: string };
 type Device = "desktop" | "tablet" | "mobile";
@@ -186,15 +189,16 @@ export function SiteEditor({ kind, id, title, initialDoc, assets: initialAssets,
 
   /* ---------- IA ---------- */
   const [prompt, setPrompt] = useState("");
+  const [clientMode, setClientMode] = useState(false);
   const [aiPending, startAi] = useTransition();
   const [aiResult, setAiResult] = useState<{ summary: string; errors: string[] } | null>(null);
-  const runAi = (instruction: string) => {
+  const runAi = (instruction: string, asClient = clientMode) => {
     if (!instruction.trim()) return;
     if (!aiConfigured) { toast.error("IA non configurée : ajoutez ANTHROPIC_API_KEY (Paramètres → Intégrations)."); return; }
     startAi(async () => {
       if (saveTimer.current) { clearTimeout(saveTimer.current); }
       const json = JSON.stringify(docRef.current);
-      const r = kind === "site" ? await aiEditSite(id, json, instruction, page.id, selected) : await aiEditTemplate(id, json, instruction, page.id, selected);
+      const r = kind === "site" ? await aiEditSite(id, json, instruction, page.id, selected, asClient) : await aiEditTemplate(id, json, instruction, page.id, selected);
       if (!r.ok) { toast.error(r.message); return; }
       const d = r.data as { doc: SiteDoc; summary: string; errors: string[] };
       commit(d.doc, { save: false });
@@ -231,6 +235,19 @@ export function SiteEditor({ kind, id, title, initialDoc, assets: initialAssets,
       setAiResult({ summary: `Corrections appliquées (${d.applied}).`, errors: d.errors });
       toast.success(r.message ?? "Corrigé");
     });
+  };
+
+  /* ---------- vérification avant publication (instantané, sans IA) ---------- */
+  const [audit, setAudit] = useState<AuditIssue[] | null>(null);
+  const runAudit = () => {
+    setReview(null); setAiResult(null);
+    const found = auditSite(docRef.current);
+    setAudit(found);
+    if (found.length === 0) toast.success("Site prêt à publier — aucun problème 🎉");
+  };
+  const goToIssue = (it: AuditIssue) => {
+    if (it.pageId && it.pageId !== pageId) { setPageId(it.pageId); setSelected(it.sectionId ?? null); }
+    else if (it.sectionId) selectSection(it.sectionId);
   };
 
   /* ---------- lisibilité (instantané, sans IA) ---------- */
@@ -340,20 +357,47 @@ export function SiteEditor({ kind, id, title, initialDoc, assets: initialAssets,
                 )}
               </div>
             )}
+            {audit && (
+              <div className="mb-2 rounded-lg border border-line bg-canvas px-3 py-2.5 text-[12.5px]">
+                <div className="mb-1.5 flex items-start gap-2">
+                  <ClipboardCheck className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
+                  <div className="min-w-0 flex-1 font-medium">{audit.length === 0 ? "Site prêt à publier — aucun problème détecté. 🎉" : `Vérification avant publication : ${audit.length} point(s) à regarder`}</div>
+                  <button onClick={() => setAudit(null)} className="shrink-0 text-mute" aria-label="Fermer"><X className="h-3.5 w-3.5" /></button>
+                </div>
+                {audit.length > 0 && (
+                  <ul className="scroll-thin max-h-48 space-y-1.5 overflow-y-auto">
+                    {audit.map((it, i) => (
+                      <li key={i}>
+                        <button type="button" onClick={() => goToIssue(it)} className="flex w-full items-start gap-2 rounded-md px-1 py-0.5 text-left hover:bg-hover" title={it.pageId || it.sectionId ? "Aller à l'élément concerné" : undefined}>
+                          <span className={cn("mt-1 h-1.5 w-1.5 shrink-0 rounded-full", it.severity === "haute" ? "bg-danger" : it.severity === "moyenne" ? "bg-warn" : "bg-mute")} />
+                          <span className="min-w-0"><span className="font-medium">{it.title}</span><span className="text-ink-2"> — {it.detail}</span></span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
             <form onSubmit={(e) => { e.preventDefault(); runAi(prompt); }} className="flex items-end gap-2">
               <div className="relative min-w-0 flex-1">
                 <Sparkles className={cn("pointer-events-none absolute left-3 top-3 h-4 w-4", aiConfigured ? "text-accent" : "text-faint")} />
-                <textarea value={prompt} onChange={(e) => setPrompt(e.target.value)} onKeyDown={(e) => { if ((e.metaKey || e.ctrlKey) && e.key === "Enter") { e.preventDefault(); runAi(prompt); } }} disabled={aiPending} rows={Math.min(8, Math.max(1, prompt.split("\n").length))} placeholder={aiConfigured ? (section ? `Instruction pour la section « ${SECTION_LABELS[section.type]} » ou pour tout le site…` : "Décrivez la modification (vous pouvez coller un long texte)…") : "IA non configurée — ajoutez ANTHROPIC_API_KEY pour modifier le site en langage naturel"} className="scroll-thin w-full resize-none rounded-[9px] border border-line bg-white py-2.5 pl-9 pr-24 text-[13.5px] leading-snug text-ink transition-colors placeholder:text-faint focus:border-accent focus:outline-none" />
+                <textarea value={prompt} onChange={(e) => setPrompt(e.target.value)} onKeyDown={(e) => { if ((e.metaKey || e.ctrlKey) && e.key === "Enter") { e.preventDefault(); runAi(prompt); } }} disabled={aiPending} rows={Math.min(8, Math.max(1, prompt.split("\n").length))} placeholder={!aiConfigured ? "IA non configurée — ajoutez ANTHROPIC_API_KEY pour modifier le site en langage naturel" : clientMode ? "Collez ici le message brut du client (WhatsApp…) — l'IA comprend et applique" : section ? `Instruction pour la section « ${SECTION_LABELS[section.type]} » ou pour tout le site…` : "Décrivez la modification (vous pouvez coller un long texte)…"} className="scroll-thin w-full resize-none rounded-[9px] border border-line bg-white py-2.5 pl-9 pr-24 text-[13.5px] leading-snug text-ink transition-colors placeholder:text-faint focus:border-accent focus:outline-none" />
                 {section && <button type="button" onClick={() => setSelected(null)} className="absolute right-2 top-2 inline-flex items-center gap-1 rounded-md bg-canvas px-1.5 py-0.5 text-[11px] text-ink-2 hover:bg-hover">{SECTION_LABELS[section.type]}<X className="h-3 w-3" /></button>}
               </div>
               <button type="submit" disabled={aiPending || !prompt.trim()} className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-[9px] bg-accent px-4 text-[13px] font-medium text-white hover:bg-accent-2 disabled:opacity-50">{aiPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <CornerDownLeft className="h-4 w-4" />}<span className="hidden sm:inline">{aiPending ? "L'IA modifie…" : "Appliquer"}</span></button>
             </form>
             <div className="scroll-thin mt-2 flex items-center gap-1.5 overflow-x-auto">
               {kind === "site" && (
+                <button type="button" onClick={() => setClientMode((v) => !v)} aria-pressed={clientMode} title="Mode demande client : collez le message brut (WhatsApp) de votre client, l'IA comprend l'intention et applique les changements." className={cn("shrink-0 inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11.5px] font-medium", clientMode ? "border-accent bg-accent text-white" : "border-accent/40 bg-accent-soft/60 text-accent hover:bg-accent-soft")}><MessageSquare className="h-3.5 w-3.5" />Demande client{clientMode ? " ✓" : ""}</button>
+              )}
+              {kind === "site" && (
                 <button type="button" disabled={aiPending || reviewPending} onClick={runReview} title="L'IA relit le site et repère les erreurs (lisibilité, textes vides, incohérences), puis vous propose de tout corriger." className="shrink-0 inline-flex items-center gap-1.5 rounded-full border border-accent/40 bg-accent-soft/60 px-2.5 py-1 text-[11.5px] font-medium text-accent hover:bg-accent-soft disabled:opacity-50">{reviewPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ClipboardCheck className="h-3.5 w-3.5" />}Analyser les erreurs</button>
               )}
               <button type="button" disabled={aiPending} onClick={fixReadability} title="Corrige instantanément les contrastes (texte lisible, boutons visibles, pied de page) sans toucher au contenu. Immédiat, sans IA." className="shrink-0 inline-flex items-center gap-1.5 rounded-full border border-line px-2.5 py-1 text-[11.5px] font-medium text-ink-2 hover:text-ink disabled:opacity-50"><Palette className="h-3.5 w-3.5" />Corriger la lisibilité</button>
-              {SUGGESTIONS.map((s) => <button key={s} disabled={aiPending} onClick={() => runAi(s)} className="shrink-0 rounded-full border border-line px-2.5 py-1 text-[11.5px] text-ink-2 hover:border-[#cfcec9] hover:text-ink disabled:opacity-50">{s}</button>)}
+              {kind === "site" && (
+                <button type="button" onClick={runAudit} title="Vérifie le site avant de le montrer au client : images manquantes, sections vides, liens cassés, SEO incomplet. Immédiat, sans IA." className="shrink-0 inline-flex items-center gap-1.5 rounded-full border border-line px-2.5 py-1 text-[11.5px] font-medium text-ink-2 hover:text-ink"><ClipboardCheck className="h-3.5 w-3.5" />Vérifier avant publication</button>
+              )}
+              {SUGGESTIONS.map((s) => <button key={s} disabled={aiPending} onClick={() => runAi(s, false)} className="shrink-0 rounded-full border border-line px-2.5 py-1 text-[11.5px] text-ink-2 hover:border-[#cfcec9] hover:text-ink disabled:opacity-50">{s}</button>)}
             </div>
           </div>
         </main>
@@ -537,6 +581,33 @@ function ImagesPanel({ kind, projectId, assets, setAssets, imagesConfigured, onU
   const [imgKind, setImgKind] = useState<"hero" | "service" | "product" | "banner" | "ambiance">("hero");
   const [pending, start] = useTransition();
   const fileRef = useRef<HTMLInputElement>(null);
+  // Banque de photos pro (Pexels)
+  const [stockQ, setStockQ] = useState("");
+  const [stockRes, setStockRes] = useState<StockPhoto[] | null>(null);
+  const [stockOff, setStockOff] = useState(false);
+  const [stockPending, startStock] = useTransition();
+  const [importingId, setImportingId] = useState<number | null>(null);
+  const doStockSearch = () => {
+    if (!stockQ.trim()) return;
+    startStock(async () => {
+      const r = await stockSearch(stockQ);
+      if (!r.ok) { toast.error(r.message); return; }
+      const d = r.data as { configured: boolean; photos: StockPhoto[] };
+      if (!d.configured) { setStockOff(true); return; }
+      setStockRes(d.photos);
+      if (d.photos.length === 0) toast.info("Aucune photo trouvée — essayez d'autres mots.");
+    });
+  };
+  const doImport = (ph: StockPhoto) => {
+    setImportingId(ph.id);
+    startStock(async () => {
+      const r = await importStockPhoto(projectId, ph.download, ph.alt);
+      setImportingId(null);
+      if (!r.ok) { toast.error(r.message); return; }
+      setAssets([(r.data as { asset: Asset }).asset, ...assets]);
+      toast.success("Photo ajoutée à vos images 👍");
+    });
+  };
   if (kind === "template") return <p className="text-[12.5px] text-mute">Les templates n&apos;ont pas de bibliothèque d&apos;images : les photos sont ajoutées par projet. Vous pouvez saisir une URL d&apos;image dans l&apos;inspecteur.</p>;
   return (
     <div className="space-y-4">
@@ -548,6 +619,32 @@ function ImagesPanel({ kind, projectId, assets, setAssets, imagesConfigured, onU
             <select className="field h-8 text-[12.5px]" value={imgKind} onChange={(e) => setImgKind(e.target.value as typeof imgKind)}><option value="hero">Bannière principale</option><option value="service">Service</option><option value="product">Produit</option><option value="banner">Bandeau</option><option value="ambiance">Ambiance</option></select>
             <button disabled={pending || !subject.trim()} onClick={() => start(async () => { const r = await generateImages(projectId, subject, imgKind, imgKind === "product" ? "1024x1024" : "1536x1024", 2); if (r.ok) { setAssets([...(r.data as { assets: Asset[] }).assets.map((a) => ({ ...a, kind: "GENERATED" })), ...assets]); toast.success(r.message ?? "Images générées"); } else toast.error(r.message); })} className="inline-flex h-8 w-full items-center justify-center gap-1.5 rounded-[8px] bg-ink text-[12.5px] font-medium text-white disabled:opacity-50">{pending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}{pending ? "Génération…" : "Générer 2 variantes"}</button>
           </div>
+        )}
+      </div>
+      <div className="rounded-lg border border-line p-3">
+        <div className="mb-2 flex items-center gap-1.5 text-[12.5px] font-semibold"><Search className="h-3.5 w-3.5 text-accent" />Photos pro gratuites</div>
+        {stockOff ? (
+          <p className="text-[12px] text-mute">Non configuré : ajoutez <code>PEXELS_API_KEY</code> (clé gratuite sur pexels.com/api) pour chercher des photos libres de droits.</p>
+        ) : (
+          <>
+            <form onSubmit={(e) => { e.preventDefault(); doStockSearch(); }} className="flex gap-2">
+              <input value={stockQ} onChange={(e) => setStockQ(e.target.value)} placeholder="Ex : chambre enfant, salle de bain…" className="field h-8 min-w-0 flex-1 text-[12.5px]" />
+              <button type="submit" disabled={stockPending || !stockQ.trim()} className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-[8px] bg-ink px-3 text-[12.5px] font-medium text-white disabled:opacity-50">{stockPending && importingId === null ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Search className="h-3.5 w-3.5" />}Chercher</button>
+            </form>
+            {stockRes && stockRes.length > 0 && (
+              <>
+                <div className="scroll-thin mt-2 grid max-h-64 grid-cols-3 gap-1.5 overflow-y-auto">
+                  {stockRes.map((ph) => (
+                    <button key={ph.id} type="button" disabled={stockPending} onClick={() => doImport(ph)} title={`Ajouter cette photo (© ${ph.credit})`} className="group relative aspect-[4/3] overflow-hidden rounded-md border border-line disabled:opacity-60">
+                      <img src={ph.thumb} alt={ph.alt} className="h-full w-full object-cover" loading="lazy" />
+                      <span className="absolute inset-0 flex items-center justify-center bg-black/0 transition-colors group-hover:bg-black/35">{importingId === ph.id ? <Loader2 className="h-4 w-4 animate-spin text-white" /> : <Download className="h-4 w-4 text-white opacity-0 group-hover:opacity-100" />}</span>
+                    </button>
+                  ))}
+                </div>
+                <p className="mt-1 text-[10.5px] text-mute">Cliquez une photo pour l&apos;ajouter à vos images. Photos Pexels, libres de droits.</p>
+              </>
+            )}
+          </>
         )}
       </div>
       <div>

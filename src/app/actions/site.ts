@@ -122,14 +122,14 @@ export async function saveSiteDoc(projectId: string, docJson: string, label?: st
   });
 }
 
-export async function aiEditSite(projectId: string, docJson: string, instruction: string, pageId: string | null, sectionId: string | null): Promise<ActionResult<{ doc: SiteDoc; summary: string; errors: string[] }>> {
+export async function aiEditSite(projectId: string, docJson: string, instruction: string, pageId: string | null, sectionId: string | null, clientMode = false): Promise<ActionResult<{ doc: SiteDoc; summary: string; errors: string[] }>> {
   return run(async () => {
     await assertAdmin();
     if (!instruction.trim()) return { ok: false, message: "Instruction vide" };
     const parsed = safeParseSiteDoc(JSON.parse(docJson));
     if (!parsed.success) return { ok: false, message: "Document courant invalide" };
     const assets = await db.asset.findMany({ where: { projectId, kind: { in: ["PHOTO", "GENERATED", "LOGO"] } } });
-    const r = await editSiteWithAI(parsed.data, instruction, { pageId, sectionId, images: assets.map((a) => ({ url: fileUrl(a.path), alt: a.alt || a.filename })) });
+    const r = await editSiteWithAI(parsed.data, instruction, { pageId, sectionId, images: assets.map((a) => ({ url: fileUrl(a.path), alt: a.alt || a.filename })), clientMode });
     await saveDoc(projectId, r.doc, `IA : ${instruction.slice(0, 80)}`, "AI_EDIT");
     const p = await db.project.findUniqueOrThrow({ where: { id: projectId } });
     await logActivity("SITE_EDITED", `Site modifié (IA) : « ${instruction.slice(0, 60)} »`, { projectId, clientId: p.clientId });
