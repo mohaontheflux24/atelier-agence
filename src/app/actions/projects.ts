@@ -7,7 +7,7 @@ import { fd, run, type ActionResult } from "@/lib/action";
 import { logActivity } from "@/lib/activity";
 import { BriefSchema, parseBrief, parseHoursText, parseServicesText } from "@/lib/brief";
 import { PROJECT_STATUS_KEYS, projectStatus, SITE_TYPES } from "@/lib/constants";
-import { deleteStored, saveUpload } from "@/lib/storage";
+import { deleteStored, saveUpload, fileUrl } from "@/lib/storage";
 import { parseEuros } from "@/lib/money";
 import { getSettings } from "@/lib/queries";
 
@@ -30,16 +30,18 @@ const CreatePayload = z.object({
 });
 
 async function saveProjectFiles(projectId: string, clientId: string, logo: File | null, photos: File[], source: "ADMIN" | "CLIENT" = "ADMIN") {
-  const out: { logoId?: string; photoIds: string[] } = { photoIds: [] };
+  const out: { logoId?: string; photoIds: string[]; assets: { id: string; path: string; filename: string; kind: string; alt: string }[] } = { photoIds: [], assets: [] };
   if (logo) {
     const s = await saveUpload(logo, "uploads/logos");
     const a = await db.asset.create({ data: { projectId, clientId, kind: "LOGO", source, path: s.path, filename: logo.name.slice(0, 200), mime: s.mime, size: s.size, meta: {} } });
     out.logoId = a.id;
+    out.assets.push({ id: a.id, path: a.path, filename: a.filename, kind: a.kind, alt: a.alt });
   }
   for (const p of photos.slice(0, 40)) {
     const s = await saveUpload(p, "uploads/photos");
     const a = await db.asset.create({ data: { projectId, clientId, kind: "PHOTO", source, path: s.path, filename: p.name.slice(0, 200), mime: s.mime, size: s.size, alt: "", meta: {} } });
     out.photoIds.push(a.id);
+    out.assets.push({ id: a.id, path: a.path, filename: a.filename, kind: a.kind, alt: a.alt });
   }
   return out;
 }
@@ -240,7 +242,7 @@ export async function uploadAssets(projectId: string, form: FormData) {
     const b = parseBrief(p.brief);
     await db.project.update({ where: { id: projectId }, data: { brief: { ...b, logoAssetId: res.logoId ?? b.logoAssetId, photoAssetIds: [...b.photoAssetIds, ...res.photoIds] } } });
     revalidatePath(`/projets/${projectId}`);
-    return { ok: true, message: `${files.length} fichier(s) ajouté(s)` };
+    return { ok: true, message: `${files.length} fichier(s) ajouté(s)`, data: { assets: res.assets.map((a) => ({ id: a.id, url: fileUrl(a.path), alt: a.alt, filename: a.filename, kind: a.kind })) } };
   });
 }
 

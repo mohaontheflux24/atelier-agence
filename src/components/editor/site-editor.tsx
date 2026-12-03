@@ -488,7 +488,34 @@ function ImagesPanel({ kind, projectId, assets, setAssets, imagesConfigured, onU
         )}
       </div>
       <div>
-        <input ref={fileRef} type="file" accept="image/*" multiple hidden onChange={(e) => { const files = Array.from(e.target.files ?? []); if (!files.length) return; start(async () => { const f = new FormData(); f.set("kind", "PHOTO"); files.forEach((x) => f.append("files", x)); const r = await uploadAssets(projectId, f); if (r.ok) { toast.success(r.message ?? "Envoyé"); window.location.reload(); } else toast.error(r.message); }); }} />
+        <input ref={fileRef} type="file" accept="image/*" multiple hidden onChange={(e) => {
+          const files = Array.from(e.target.files ?? []);
+          if (e.target) e.target.value = "";
+          if (!files.length) return;
+          start(async () => {
+            // Envoi par petits paquets (sous la limite de 15 Mo) pour ne pas planter avec beaucoup de photos.
+            const MAX = 11 * 1024 * 1024;
+            const batches: File[][] = [];
+            let cur: File[] = [], size = 0;
+            for (const file of files) {
+              if (cur.length && size + file.size > MAX) { batches.push(cur); cur = []; size = 0; }
+              cur.push(file); size += file.size;
+            }
+            if (cur.length) batches.push(cur);
+            let added: Asset[] = [], done = 0, failed = 0;
+            for (const batch of batches) {
+              const f = new FormData(); f.set("kind", "PHOTO"); batch.forEach((x) => f.append("files", x));
+              try {
+                const r = await uploadAssets(projectId, f);
+                if (r.ok && r.data) { added = [...added, ...(r.data as { assets: Asset[] }).assets]; done += batch.length; }
+                else { failed += batch.length; toast.error(r.message ?? "Un envoi a échoué"); }
+              } catch { failed += batch.length; }
+            }
+            if (added.length) setAssets([...added, ...assets]);
+            if (done) toast.success(`${done} photo(s) ajoutée(s)${failed ? ` — ${failed} échouée(s) (trop lourde(s))` : ""}`);
+            else if (failed) toast.error("Envoi impossible — essayez moins de photos à la fois ou des images plus légères.");
+          });
+        }} />
         <button onClick={() => fileRef.current?.click()} className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-line py-2 text-[12.5px] text-ink-2 hover:bg-canvas"><Upload className="h-3.5 w-3.5" />Téléverser des photos</button>
       </div>
       <div className="grid grid-cols-2 gap-2">
