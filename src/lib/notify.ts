@@ -13,6 +13,8 @@ import "server-only";
 
 export const emailConfigured = () => !!process.env.RESEND_API_KEY;
 export const smsConfigured = () => !!(process.env.TWILIO_ACCOUNT_SID && process.env.TWILIO_AUTH_TOKEN && process.env.TWILIO_FROM);
+/** Telegram = alerte instantanée gratuite sur téléphone (équivalent SMS, sans coût). */
+export const telegramConfigured = () => !!(process.env.TELEGRAM_BOT_TOKEN && process.env.TELEGRAM_CHAT_ID);
 
 async function withTimeout(p: Promise<Response>, ms = 6000): Promise<Response> {
   const ctl = new AbortController();
@@ -59,6 +61,21 @@ export async function sendSms(to: string, body: string): Promise<boolean> {
   } catch { return false; }
 }
 
+/** Envoie une alerte Telegram (gratuit) au chat configuré. `chatId` permet de viser un destinataire précis. */
+export async function sendTelegram(text: string, chatId?: string): Promise<boolean> {
+  const token = process.env.TELEGRAM_BOT_TOKEN;
+  const chat = chatId || process.env.TELEGRAM_CHAT_ID;
+  if (!token || !chat) return false;
+  try {
+    const res = await withTimeout(fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ chat_id: chat, text: text.slice(0, 3500), parse_mode: "HTML", disable_web_page_preview: true }),
+    }));
+    return res.ok;
+  } catch { return false; }
+}
+
 const esc = (s: string) => s.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c] || c));
 
 const TYPE_LABEL: Record<string, string> = { reservation: "réservation d'appel", devis: "demande de devis", contact: "message" };
@@ -75,7 +92,8 @@ export async function notifyNewSubmission(opts: {
   email?: string | null;
   phone?: string | null;
   country?: string;
-}): Promise<{ email: boolean; sms: boolean }> {
+  telegramChatId?: string | null;
+}): Promise<{ email: boolean; sms: boolean; telegram: boolean }> {
   const label = TYPE_LABEL[opts.type] || "message";
   const entries = Object.entries(opts.data).filter(([, v]) => v && v.trim());
   // Champs utiles pour rappeler le prospect, placés en tête.
@@ -83,7 +101,7 @@ export async function notifyNewSubmission(opts: {
   const name = findVal(["nom", "name", "prénom", "prenom"]);
   const fromPhone = findVal(["tel", "phone", "gsm", "numéro", "numero", "whatsapp"]);
 
-  let email = false, sms = false;
+  let email = false, sms = false, telegram = false;
 
   if (opts.email && emailConfigured()) {
     const rows = entries.map(([k, v]) => `<tr><td style="padding:4px 12px 4px 0;color:#666;vertical-align:top">${esc(k)}</td><td style="padding:4px 0"><strong>${esc(v)}</strong></td></tr>`).join("");
@@ -105,5 +123,12 @@ export async function notifyNewSubmission(opts: {
     }
   }
 
-  return { email, sms };
+  if (telegramConfigured()) {
+    const who = [name, fromPhone].filter(Boolean).join(" · ");
+    const lines = entries.map(([k, v]) => `${esc(k)} : <b>${esc(v)}</b>`).join("\n");
+    const text = `🔔 <b>Nouvelle ${esc(label)}</b> — ${esc(opts.businessName)}${opts.page ? ` (${esc(opts.page)})` : ""}\n${who ? `\n${esc(who)}\n` : ""}\n${lines}`;
+    telegram = await sendTelegram(text, opts.telegramChatId || undefined);
+  }
+
+  return { email, sms, telegram };
 }

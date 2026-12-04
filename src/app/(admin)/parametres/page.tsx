@@ -7,7 +7,7 @@ import { getSettings, revisionRules } from "@/lib/queries";
 import { aiStatus } from "@/lib/ai/claude";
 import { imageStatus } from "@/lib/images/provider";
 import { deployStatus } from "@/lib/deploy/vercel";
-import { emailConfigured, smsConfigured } from "@/lib/notify";
+import { emailConfigured, smsConfigured, telegramConfigured } from "@/lib/notify";
 import { stockConfigured } from "@/lib/images/pexels";
 import { fileUrl } from "@/lib/storage";
 import { appUrl } from "@/lib/utils";
@@ -23,7 +23,8 @@ export default async function SettingsPage() {
     { name: "IA — génération d'images", ok: img.configured, detail: img.configured ? `Fournisseur : ${img.provider}` : "Variable OPENAI_API_KEY manquante (IMAGE_PROVIDER=openai)", test: img.configured ? testImages : null },
     { name: "Publication (Vercel)", ok: dep.configured, detail: dep.configured ? "Déploiements et domaines via l'API Vercel" : "Variable VERCEL_TOKEN manquante — export ZIP disponible", test: dep.configured ? testVercel : null },
     { name: "Alerte email (nouveau contact/réservation)", ok: emailConfigured(), detail: emailConfigured() ? "Le propriétaire du site est prévenu par email à chaque formulaire reçu" : "Variable RESEND_API_KEY manquante (et NOTIFY_FROM = expéditeur vérifié)" },
-    { name: "Alerte SMS (nouveau contact/réservation)", ok: smsConfigured(), detail: smsConfigured() ? "Le propriétaire du site est prévenu par SMS à chaque formulaire reçu" : "Variables TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN et TWILIO_FROM manquantes" },
+    { name: "Alerte Telegram (gratuite, instantanée sur téléphone)", ok: telegramConfigured(), detail: telegramConfigured() ? "Alerte instantanée gratuite à chaque formulaire reçu" : "Variables TELEGRAM_BOT_TOKEN et TELEGRAM_CHAT_ID manquantes (gratuit, voir guide)" },
+    { name: "Alerte SMS (payante — Twilio)", ok: smsConfigured(), detail: smsConfigured() ? "SMS envoyé à chaque formulaire reçu" : "Optionnel (payant) : TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_FROM" },
     { name: "Banque de photos pro (Pexels)", ok: stockConfigured(), detail: stockConfigured() ? "Recherche de photos libres de droits dans l'éditeur" : "Variable PEXELS_API_KEY manquante (clé gratuite sur pexels.com/api)" },
     { name: "Paiements (Stripe)", ok: false, detail: process.env.STRIPE_SECRET_KEY ? "Clé présente — intégration non activée dans cette version" : "Non activé : encaissements enregistrés manuellement" },
     { name: "URL publique de l'outil", ok: !!process.env.APP_URL, detail: `${appUrl()} — utilisée pour les liens clients et les formulaires des sites` },

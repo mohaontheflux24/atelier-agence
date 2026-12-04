@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { logActivity } from "@/lib/activity";
-import { notifyNewSubmission, emailConfigured, smsConfigured } from "@/lib/notify";
+import { notifyNewSubmission, emailConfigured, smsConfigured, telegramConfigured } from "@/lib/notify";
 import { getSettings } from "@/lib/queries";
 import { safeParseSiteDoc } from "@/lib/site/schema";
 
@@ -39,7 +39,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ project
   await logActivity("FORM_SUBMISSION", `Nouveau message (${type}) reçu via le site`, { projectId, clientId: project.clientId });
 
   // Notifie le propriétaire du site (email + SMS), si configuré. Best-effort.
-  if (emailConfigured() || smsConfigured()) {
+  if (emailConfigured() || smsConfigured() || telegramConfigured()) {
     try {
       const parsed = safeParseSiteDoc(project.site.doc);
       const meta = parsed.success ? parsed.data.meta : null;
