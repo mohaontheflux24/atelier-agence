@@ -20,7 +20,7 @@ export default async function SettingsPage() {
   const ai = aiStatus(), img = imageStatus(), dep = deployStatus();
   const integrations = [
     { name: "IA — création et édition de sites", ok: ai.configured, detail: ai.configured ? `Modèle : ${ai.model}` : "Variable ANTHROPIC_API_KEY manquante", test: ai.configured ? testAI : null },
-    { name: "IA — génération d'images", ok: img.configured, detail: img.configured ? `Fournisseur : ${img.provider}` : "Variable OPENAI_API_KEY manquante (IMAGE_PROVIDER=openai)", test: img.configured ? testImages : null },
+    { name: "IA — génération d'images", ok: img.configured, detail: img.configured ? `Fournisseur : ${img.provider === "gemini" ? "Google Gemini (Nano Banana)" : img.provider}` : img.provider === "gemini" ? "Variable GEMINI_API_KEY manquante (IMAGE_PROVIDER=gemini)" : "Variable OPENAI_API_KEY manquante (IMAGE_PROVIDER=openai). Alternative gratuite : IMAGE_PROVIDER=gemini + GEMINI_API_KEY", test: img.configured ? testImages : null },
     { name: "Publication (Vercel)", ok: dep.configured, detail: dep.configured ? "Déploiements et domaines via l'API Vercel" : "Variable VERCEL_TOKEN manquante — export ZIP disponible", test: dep.configured ? testVercel : null },
     { name: "Alerte email (nouveau contact/réservation)", ok: emailConfigured(), detail: emailConfigured() ? "Le propriétaire du site est prévenu par email à chaque formulaire reçu" : "Variable RESEND_API_KEY manquante (et NOTIFY_FROM = expéditeur vérifié)" },
     { name: "Alerte Telegram (gratuite, instantanée sur téléphone)", ok: telegramConfigured(), detail: telegramConfigured() ? "Alerte instantanée gratuite à chaque formulaire reçu" : "Variables TELEGRAM_BOT_TOKEN et TELEGRAM_CHAT_ID manquantes (gratuit, voir guide)" },

@@ -2,7 +2,10 @@ import "server-only";
 
 /**
  * Génération d'images IA — architecture à fournisseurs.
- * Fournisseur implémenté : OpenAI Images (gpt-image-1) via OPENAI_API_KEY.
+ * Fournisseurs implémentés :
+ *  - OpenAI Images (gpt-image-1) via OPENAI_API_KEY ;
+ *  - Google Gemini (« Nano Banana », gemini-2.5-flash-image) via GEMINI_API_KEY.
+ * On choisit avec IMAGE_PROVIDER = "openai" (défaut) ou "gemini".
  * Aucune image n'est simulée : sans clé, la fonction renvoie une erreur explicite.
  */
 
@@ -51,9 +54,54 @@ class OpenAIImages implements ImageProvider {
   }
 }
 
+/** Google Gemini (« Nano Banana ») — génération et édition d'images via l'API Generative Language. */
+class GeminiImages implements ImageProvider {
+  name = "gemini";
+  constructor(private key: string, private model = process.env.GEMINI_IMAGE_MODEL || "gemini-2.5-flash-image") {}
+
+  private aspect(size: ImageSize): string {
+    return size === "1536x1024" ? "4:3" : size === "1024x1536" ? "3:4" : "1:1";
+  }
+
+  private async call(parts: unknown[], aspectRatio: string): Promise<GeneratedImage[]> {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${this.model}:generateContent`;
+    const headers = { "x-goog-api-key": this.key, "Content-Type": "application/json" };
+    const body = (withAspect: boolean) => JSON.stringify({
+      contents: [{ parts }],
+      generationConfig: { responseModalities: ["IMAGE"], ...(withAspect ? { imageConfig: { aspectRatio } } : {}) },
+    });
+    let res = await fetch(url, { method: "POST", headers, body: body(true) });
+    // Certaines versions de modèle ne connaissent pas imageConfig/aspectRatio : on réessaie sans.
+    if (res.status === 400) res = await fetch(url, { method: "POST", headers, body: body(false) });
+    const json = (await res.json().catch(() => null)) as { candidates?: { content?: { parts?: { inlineData?: { data?: string; mimeType?: string } }[] } }[]; error?: { message?: string } } | null;
+    if (!res.ok) throw new ImageGenError(`Fournisseur d'images (Gemini) : ${json?.error?.message ?? res.statusText} (${res.status})`, "API");
+    const out: GeneratedImage[] = [];
+    for (const c of json?.candidates ?? []) {
+      for (const p of c.content?.parts ?? []) {
+        if (p.inlineData?.data) out.push({ data: Buffer.from(p.inlineData.data, "base64"), mime: p.inlineData.mimeType || "image/png" });
+      }
+    }
+    if (!out.length) throw new ImageGenError("Gemini n'a renvoyé aucune image (contenu refusé, quota, ou modèle sans génération d'images).", "API");
+    return out;
+  }
+
+  async generate(prompt: string, opts: { size: ImageSize; n: number }) {
+    const n = Math.min(4, Math.max(1, opts.n));
+    const aspect = this.aspect(opts.size);
+    const results = await Promise.all(Array.from({ length: n }, () => this.call([{ text: prompt }], aspect)));
+    return results.flat();
+  }
+
+  async edit(image: { data: Buffer; mime: string }, prompt: string, opts: { size: ImageSize }) {
+    return this.call([{ text: prompt }, { inlineData: { mimeType: image.mime, data: image.data.toString("base64") } }], this.aspect(opts.size));
+  }
+}
+
+function geminiKey() { return process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || ""; }
+
 export function imageStatus() {
   const provider = process.env.IMAGE_PROVIDER || "openai";
-  const configured = provider === "openai" && !!process.env.OPENAI_API_KEY;
+  const configured = provider === "openai" ? !!process.env.OPENAI_API_KEY : provider === "gemini" ? !!geminiKey() : false;
   return { provider, configured };
 }
 
@@ -62,6 +110,11 @@ export function getImageProvider(): ImageProvider {
   if (provider === "openai") {
     if (!process.env.OPENAI_API_KEY) throw new ImageGenError("Génération d'images non configurée : ajoutez OPENAI_API_KEY.", "NOT_CONFIGURED");
     return new OpenAIImages(process.env.OPENAI_API_KEY);
+  }
+  if (provider === "gemini") {
+    const key = geminiKey();
+    if (!key) throw new ImageGenError("Génération d'images non configurée : ajoutez GEMINI_API_KEY.", "NOT_CONFIGURED");
+    return new GeminiImages(key);
   }
   throw new ImageGenError(`Fournisseur d'images inconnu : ${provider}`, "NOT_CONFIGURED");
 }
@@ -87,13 +140,26 @@ export function buildImagePrompt(input: { subject: string; business: string; sec
 /** Test d'authentification du fournisseur d'images — appel réel et bon marché (liste des modèles), sans générer d'image. */
 export async function testImageProvider(): Promise<string> {
   const { provider } = imageStatus();
-  if (provider !== "openai") throw new ImageGenError(`Fournisseur inconnu : ${provider}`, "NOT_CONFIGURED");
-  if (!process.env.OPENAI_API_KEY) throw new ImageGenError("Non configuré : OPENAI_API_KEY manquante.", "NOT_CONFIGURED");
-  const res = await fetch("https://api.openai.com/v1/models", { headers: { Authorization: `Bearer ${process.env.OPENAI_API_KEY}` } });
-  if (res.status === 401) throw new ImageGenError("Clé OpenAI refusée (401). Vérifiez la clé.", "API");
-  if (!res.ok) {
-    const j = (await res.json().catch(() => null)) as { error?: { message?: string } } | null;
-    throw new ImageGenError(`OpenAI a répondu ${res.status}${j?.error?.message ? ` : ${j.error.message}` : ""}.`, "API");
+  if (provider === "openai") {
+    if (!process.env.OPENAI_API_KEY) throw new ImageGenError("Non configuré : OPENAI_API_KEY manquante.", "NOT_CONFIGURED");
+    const res = await fetch("https://api.openai.com/v1/models", { headers: { Authorization: `Bearer ${process.env.OPENAI_API_KEY}` } });
+    if (res.status === 401) throw new ImageGenError("Clé OpenAI refusée (401). Vérifiez la clé.", "API");
+    if (!res.ok) {
+      const j = (await res.json().catch(() => null)) as { error?: { message?: string } } | null;
+      throw new ImageGenError(`OpenAI a répondu ${res.status}${j?.error?.message ? ` : ${j.error.message}` : ""}.`, "API");
+    }
+    return "Connexion OpenAI réussie. La génération d'images utilisera gpt-image-1 (facturée à l'usage, et peut nécessiter une organisation vérifiée).";
   }
-  return "Connexion OpenAI réussie. La génération d'images utilisera gpt-image-1 (facturée à l'usage, et peut nécessiter une organisation vérifiée).";
+  if (provider === "gemini") {
+    const key = geminiKey();
+    if (!key) throw new ImageGenError("Non configuré : GEMINI_API_KEY manquante.", "NOT_CONFIGURED");
+    const res = await fetch("https://generativelanguage.googleapis.com/v1beta/models", { headers: { "x-goog-api-key": key } });
+    if (res.status === 401 || res.status === 403) throw new ImageGenError(`Clé Google refusée (${res.status}). Vérifiez la clé et la vérification d'âge du compte Google.`, "API");
+    if (!res.ok) {
+      const j = (await res.json().catch(() => null)) as { error?: { message?: string } } | null;
+      throw new ImageGenError(`Google a répondu ${res.status}${j?.error?.message ? ` : ${j.error.message}` : ""}.`, "API");
+    }
+    return `Connexion Google (Gemini) réussie. Les images utiliseront ${process.env.GEMINI_IMAGE_MODEL || "gemini-2.5-flash-image"} (« Nano Banana »).`;
+  }
+  throw new ImageGenError(`Fournisseur inconnu : ${provider}`, "NOT_CONFIGURED");
 }
