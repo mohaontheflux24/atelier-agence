@@ -15,6 +15,29 @@ export const emailConfigured = () => !!process.env.RESEND_API_KEY;
 export const smsConfigured = () => !!(process.env.TWILIO_ACCOUNT_SID && process.env.TWILIO_AUTH_TOKEN && process.env.TWILIO_FROM);
 /** Telegram = alerte instantanée gratuite sur téléphone (équivalent SMS, sans coût). */
 export const telegramConfigured = () => !!(process.env.TELEGRAM_BOT_TOKEN && process.env.TELEGRAM_CHAT_ID);
+/** Le robot Telegram est prêt (un token existe) — permet de connecter des destinataires par projet. */
+export const telegramBotReady = () => !!process.env.TELEGRAM_BOT_TOKEN;
+
+/** Personnes ayant récemment écrit au robot (pour récupérer leur identifiant de chat). */
+export async function telegramRecentChats(): Promise<{ chatId: string; name: string }[]> {
+  const token = process.env.TELEGRAM_BOT_TOKEN;
+  if (!token) return [];
+  try {
+    const res = await withTimeout(fetch(`https://api.telegram.org/bot${token}/getUpdates?limit=30`));
+    if (!res.ok) return [];
+    const data = (await res.json()) as { result?: Array<Record<string, unknown>> };
+    const map = new Map<string, string>();
+    for (const u of data.result ?? []) {
+      const msg = (u.message ?? u.my_chat_member ?? u.edited_message) as Record<string, unknown> | undefined;
+      const c = (msg?.chat ?? {}) as Record<string, unknown>;
+      if (c.id != null) {
+        const name = [c.first_name, c.last_name].filter(Boolean).join(" ") || (c.username as string) || (c.title as string) || String(c.id);
+        map.set(String(c.id), name);
+      }
+    }
+    return [...map].map(([chatId, name]) => ({ chatId, name })).reverse();
+  } catch { return []; }
+}
 
 async function withTimeout(p: Promise<Response>, ms = 6000): Promise<Response> {
   const ctl = new AbortController();
@@ -123,11 +146,12 @@ export async function notifyNewSubmission(opts: {
     }
   }
 
-  if (telegramConfigured()) {
+  const tgChat = opts.telegramChatId || process.env.TELEGRAM_CHAT_ID;
+  if (telegramBotReady() && tgChat) {
     const who = [name, fromPhone].filter(Boolean).join(" · ");
     const lines = entries.map(([k, v]) => `${esc(k)} : <b>${esc(v)}</b>`).join("\n");
     const text = `🔔 <b>Nouvelle ${esc(label)}</b> — ${esc(opts.businessName)}${opts.page ? ` (${esc(opts.page)})` : ""}\n${who ? `\n${esc(who)}\n` : ""}\n${lines}`;
-    telegram = await sendTelegram(text, opts.telegramChatId || undefined);
+    telegram = await sendTelegram(text, tgChat);
   }
 
   return { email, sms, telegram };

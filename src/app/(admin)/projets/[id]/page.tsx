@@ -22,6 +22,9 @@ import { createRevision, acceptRevision, refuseRevision, setRevisionStatus, setR
 import { createIntakeForm, deleteIntakeForm, reopenIntakeForm } from "@/app/actions/intake";
 import { createPreviewLink, revokePreviewLink } from "@/app/actions/preview";
 import { generateSite } from "@/app/actions/site";
+import { saveNotifyEmail, connectProjectTelegram, disconnectProjectTelegram, sendTestNotification } from "@/app/actions/notifications";
+import { emailConfigured, telegramBotReady } from "@/lib/notify";
+import { Bell } from "lucide-react";
 import { PricingEditor } from "./pricing-editor";
 import type { IntakeQuestion } from "@/lib/intake/questions";
 
@@ -200,6 +203,37 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
               <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-line-2 pt-4">
                 <ActionButton variant="secondary" action={duplicateProject.bind(null, p.id)} confirm={{ title: "Dupliquer ce projet ?", body: "Crée une copie complète (site, images, options) comme point de départ pour un nouveau client. Vous pourrez ensuite changer le client et les textes.", confirmLabel: "Dupliquer" }} successMessage="Projet dupliqué"><Copy className="h-3.5 w-3.5" />Dupliquer</ActionButton>
                 <ActionButton variant="danger" action={deleteProject.bind(null, p.id)} confirm={{ title: "Supprimer ce projet ?", body: "Site, versions, devis, demandes et fichiers seront supprimés définitivement.", confirmLabel: "Supprimer", danger: true }}><Trash2 className="h-3.5 w-3.5" />Supprimer le projet</ActionButton>
+              </div>
+            </Panel>
+            <Panel title={<span className="flex items-center gap-2"><Bell className="h-4 w-4 text-mute" />Alertes de réservation</span>} description="Soyez prévenu(e) à chaque formulaire reçu (contact, devis, réservation d'appel) sur le site publié.">
+              <div className="space-y-4 text-[13px]">
+                <div>
+                  <div className="mb-1 flex items-center gap-2 font-medium">Email {emailConfigured() ? <Badge tone="success" dot={false}>actif</Badge> : <Badge tone="neutral" dot={false}>non configuré</Badge>}</div>
+                  <ActionForm action={saveNotifyEmail.bind(null, p.id)} className="flex gap-2">
+                    <Input name="notifyEmail" type="email" defaultValue={brief.notifyEmail} placeholder={brief.email || "email de réception"} className="h-8" />
+                    <SubmitButton size="sm" variant="secondary">Enregistrer</SubmitButton>
+                  </ActionForm>
+                  <p className="mt-1 text-[11px] text-mute">Vide = l&apos;email du site ({brief.email || "non renseigné"}) est utilisé.{!emailConfigured() && " L'envoi d'emails s'active avec une clé Resend (voir Paramètres)."}</p>
+                </div>
+                <div className="border-t border-line-2 pt-3">
+                  <div className="mb-1 flex items-center gap-2 font-medium">Telegram (gratuit) {brief.telegramChatId ? <Badge tone="success" dot={false}>connecté</Badge> : <Badge tone="neutral" dot={false}>non connecté</Badge>}</div>
+                  {!telegramBotReady() ? (
+                    <p className="text-[11px] text-mute">Le robot Telegram n&apos;est pas encore configuré. Créez-le via @BotFather, ajoutez la clé TELEGRAM_BOT_TOKEN, puis revenez ici.</p>
+                  ) : brief.telegramChatId ? (
+                    <div className="flex flex-wrap gap-2">
+                      <ActionButton size="sm" action={disconnectProjectTelegram.bind(null, p.id)} confirm="Déconnecter Telegram pour ce projet ?">Déconnecter</ActionButton>
+                      <ActionButton size="sm" variant="secondary" action={sendTestNotification.bind(null, p.id)}>Envoyer un test</ActionButton>
+                    </div>
+                  ) : (
+                    <>
+                      <p className="mb-2 text-[11px] text-mute">Le destinataire ouvre le robot sur Telegram et envoie « /start », puis cliquez ci-dessous pour le relier.</p>
+                      <div className="flex flex-wrap gap-2">
+                        <ActionButton size="sm" variant="primary" action={connectProjectTelegram.bind(null, p.id)} successMessage="Telegram connecté">Connecter Telegram</ActionButton>
+                        <ActionButton size="sm" variant="secondary" action={sendTestNotification.bind(null, p.id)}>Envoyer un test</ActionButton>
+                      </div>
+                    </>
+                  )}
+                </div>
               </div>
             </Panel>
           </div>

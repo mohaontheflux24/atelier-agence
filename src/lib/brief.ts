@@ -34,6 +34,9 @@ export const BriefSchema = z.object({
   vatNumber: z.string().default(""),      // n° TVA, ex : BE0123.456.789
   legalRep: z.string().default(""),       // responsable de la publication
   bilingualNL: z.boolean().default(false),// publier aussi une version néerlandaise
+  // Alertes de réservation (formulaires du site publié)
+  notifyEmail: z.string().default(""),     // email qui reçoit les alertes (défaut : email du site)
+  telegramChatId: z.string().default(""),  // identifiant Telegram du destinataire des alertes
 });
 export type Brief = z.infer<typeof BriefSchema>;
 

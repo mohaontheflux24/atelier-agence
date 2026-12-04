@@ -1,9 +1,10 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { logActivity } from "@/lib/activity";
-import { notifyNewSubmission, emailConfigured, smsConfigured, telegramConfigured } from "@/lib/notify";
+import { notifyNewSubmission, emailConfigured, smsConfigured, telegramBotReady } from "@/lib/notify";
 import { getSettings } from "@/lib/queries";
 import { safeParseSiteDoc } from "@/lib/site/schema";
+import { parseBrief } from "@/lib/brief";
 
 /** PUBLIC — réception des formulaires des sites publiés (contact, devis, réservation). */
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "POST, OPTIONS", "Access-Control-Allow-Headers": "Content-Type" };
@@ -29,7 +30,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ project
     return NextResponse.json({ error: "Format invalide" }, { status: 400, headers: CORS });
   }
   if (body._hp) return NextResponse.json({ ok: true }, { headers: CORS }); // pot de miel anti-spam
-  const project = await db.project.findUnique({ where: { id: projectId }, select: { id: true, clientId: true, site: { select: { doc: true } }, client: { select: { email: true, phone: true } } } });
+  const project = await db.project.findUnique({ where: { id: projectId }, select: { id: true, clientId: true, brief: true, site: { select: { doc: true } }, client: { select: { email: true, phone: true } } } });
   if (!project?.site) return NextResponse.json({ error: "Site inconnu" }, { status: 404, headers: CORS });
   const data = Object.fromEntries(Object.entries(body).filter(([k, v]) => !k.startsWith("_") && typeof v === "string").slice(0, 20).map(([k, v]) => [k.slice(0, 40), String(v).slice(0, 4000)]));
   if (!Object.values(data).some((v) => v.trim())) return NextResponse.json({ error: "Formulaire vide" }, { status: 400, headers: CORS });
@@ -39,17 +40,19 @@ export async function POST(req: Request, { params }: { params: Promise<{ project
   await logActivity("FORM_SUBMISSION", `Nouveau message (${type}) reçu via le site`, { projectId, clientId: project.clientId });
 
   // Notifie le propriétaire du site (email + SMS), si configuré. Best-effort.
-  if (emailConfigured() || smsConfigured() || telegramConfigured()) {
+  if (emailConfigured() || smsConfigured() || telegramBotReady()) {
     try {
       const parsed = safeParseSiteDoc(project.site.doc);
       const meta = parsed.success ? parsed.data.meta : null;
+      const brief = parseBrief(project.brief);
       const settings = await getSettings();
       await notifyNewSubmission({
         businessName: meta?.businessName || "votre site",
         type, page, data,
-        email: meta?.email || project.client?.email || settings.email || null,
+        email: brief.notifyEmail || meta?.email || project.client?.email || settings.email || null,
         phone: meta?.phone || meta?.whatsapp || project.client?.phone || settings.phone || null,
         country: settings.country,
+        telegramChatId: brief.telegramChatId || null,
       });
     } catch { /* la notification ne bloque jamais la réception du formulaire */ }
   }
