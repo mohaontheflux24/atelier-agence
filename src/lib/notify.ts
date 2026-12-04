@@ -1,0 +1,109 @@
+import "server-only";
+
+/**
+ * Notifications sortantes (email + SMS) — par ex. quand un visiteur réserve un
+ * appel ou envoie un message depuis un site publié.
+ *
+ * Aucune dépendance : appels HTTP directs.
+ *  - EMAIL : Resend (RESEND_API_KEY, NOTIFY_FROM = expéditeur vérifié).
+ *  - SMS   : Twilio (TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_FROM).
+ * Si les clés manquent, les fonctions ne font rien (feature désactivée).
+ * Tout est « best-effort » : une erreur d'envoi ne casse jamais l'appelant.
+ */
+
+export const emailConfigured = () => !!process.env.RESEND_API_KEY;
+export const smsConfigured = () => !!(process.env.TWILIO_ACCOUNT_SID && process.env.TWILIO_AUTH_TOKEN && process.env.TWILIO_FROM);
+
+async function withTimeout(p: Promise<Response>, ms = 6000): Promise<Response> {
+  const ctl = new AbortController();
+  const t = setTimeout(() => ctl.abort(), ms);
+  try { return await p; } finally { clearTimeout(t); }
+}
+
+/** Normalise un numéro vers le format international E.164 (+32…). country = "BE" | "FR". */
+export function toE164(raw: string, country = "BE"): string | null {
+  let n = (raw || "").replace(/[^\d+]/g, "");
+  if (!n) return null;
+  if (n.startsWith("+")) return /^\+\d{8,15}$/.test(n) ? n : null;
+  if (n.startsWith("00")) n = "+" + n.slice(2);
+  else if (n.startsWith("0")) n = (country === "FR" ? "+33" : "+32") + n.slice(1);
+  else n = (country === "FR" ? "+33" : "+32") + n;
+  return /^\+\d{8,15}$/.test(n) ? n : null;
+}
+
+export async function sendEmail(to: string, subject: string, html: string): Promise<boolean> {
+  const key = process.env.RESEND_API_KEY;
+  if (!key || !to) return false;
+  const from = process.env.NOTIFY_FROM || "Notifications <onboarding@resend.dev>";
+  try {
+    const res = await withTimeout(fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ from, to: [to], subject, html }),
+    }));
+    return res.ok;
+  } catch { return false; }
+}
+
+export async function sendSms(to: string, body: string): Promise<boolean> {
+  const sid = process.env.TWILIO_ACCOUNT_SID, token = process.env.TWILIO_AUTH_TOKEN, from = process.env.TWILIO_FROM;
+  if (!sid || !token || !from || !to) return false;
+  try {
+    const form = new URLSearchParams({ To: to, From: from, Body: body.slice(0, 1000) });
+    const res = await withTimeout(fetch(`https://api.twilio.com/2010-04-01/Accounts/${sid}/Messages.json`, {
+      method: "POST",
+      headers: { Authorization: "Basic " + Buffer.from(`${sid}:${token}`).toString("base64"), "Content-Type": "application/x-www-form-urlencoded" },
+      body: form.toString(),
+    }));
+    return res.ok;
+  } catch { return false; }
+}
+
+const esc = (s: string) => s.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c] || c));
+
+const TYPE_LABEL: Record<string, string> = { reservation: "réservation d'appel", devis: "demande de devis", contact: "message" };
+
+/**
+ * Prévient le propriétaire du site (email + SMS) d'une nouvelle soumission de
+ * formulaire. Best-effort : renvoie ce qui a été envoyé, sans jamais throw.
+ */
+export async function notifyNewSubmission(opts: {
+  businessName: string;
+  type: string;
+  page?: string;
+  data: Record<string, string>;
+  email?: string | null;
+  phone?: string | null;
+  country?: string;
+}): Promise<{ email: boolean; sms: boolean }> {
+  const label = TYPE_LABEL[opts.type] || "message";
+  const entries = Object.entries(opts.data).filter(([, v]) => v && v.trim());
+  // Champs utiles pour rappeler le prospect, placés en tête.
+  const findVal = (keys: string[]) => entries.find(([k]) => keys.some((x) => k.toLowerCase().includes(x)))?.[1] || "";
+  const name = findVal(["nom", "name", "prénom", "prenom"]);
+  const fromPhone = findVal(["tel", "phone", "gsm", "numéro", "numero", "whatsapp"]);
+
+  let email = false, sms = false;
+
+  if (opts.email && emailConfigured()) {
+    const rows = entries.map(([k, v]) => `<tr><td style="padding:4px 12px 4px 0;color:#666;vertical-align:top">${esc(k)}</td><td style="padding:4px 0"><strong>${esc(v)}</strong></td></tr>`).join("");
+    const html = `<div style="font-family:system-ui,Arial,sans-serif;max-width:520px;margin:auto">
+      <h2 style="margin:0 0 4px">Nouvelle ${esc(label)}</h2>
+      <p style="color:#666;margin:0 0 16px">Reçue via votre site ${esc(opts.businessName)}${opts.page ? ` (page : ${esc(opts.page)})` : ""}.</p>
+      <table style="border-collapse:collapse;font-size:15px">${rows}</table>
+      <p style="color:#999;font-size:12px;margin-top:20px">Répondez vite pour ne pas perdre ce contact. ${new Date().toLocaleString("fr-BE")}</p>
+    </div>`;
+    email = await sendEmail(opts.email, `📩 Nouvelle ${label} — ${opts.businessName}`, html);
+  }
+
+  if (opts.phone && smsConfigured()) {
+    const to = toE164(opts.phone, opts.country);
+    if (to) {
+      const who = [name, fromPhone].filter(Boolean).join(" · ");
+      const body = `${opts.businessName} : nouvelle ${label}${who ? ` de ${who}` : ""}. Consultez votre email pour le détail.`;
+      sms = await sendSms(to, body);
+    }
+  }
+
+  return { email, sms };
+}
