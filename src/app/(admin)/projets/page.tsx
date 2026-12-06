@@ -67,9 +67,36 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
       ) : view === "kanban" ? (
         <Kanban projects={rows.map(({ p, total, qt, late }) => ({ id: p.id, name: p.name, client: p.client.company, pack: p.pack?.name ?? "—", amount: euros(total), status: p.status, due: p.dueDate ? `Livraison ${fmtDate(p.dueDate)}` : "Sans échéance", late, revisions: `${qt.used}/${qt.included} modif.`, priority: p.priority }))} />
       ) : (
-        <div className="overflow-hidden rounded-xl border border-line bg-panel">
-          <div className="overflow-x-auto">
-            <table className="tbl">
+        <>
+          {/* Mobile : cartes entièrement cliquables → ouvre la fiche projet */}
+          <div className="space-y-2.5 sm:hidden">
+            {rows.map(({ p, total, monthly, qt, late }) => {
+              const st = projectStatus(p.status);
+              const done = p.tasks.filter((t) => t.done).length;
+              return (
+                <Link key={p.id} href={`/projets/${p.id}`} className="block rounded-xl border border-line bg-panel p-4 active:bg-hover">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="truncate font-medium">{p.name}{p.priority && <span className="ml-2 text-[10px] font-semibold uppercase text-gold">Prioritaire</span>}</div>
+                      <div className="truncate text-[13px] text-mute">{p.client.company}</div>
+                    </div>
+                    <Badge tone={st.tone}>{st.label}</Badge>
+                  </div>
+                  <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px] text-mute">
+                    <span className="font-medium text-ink">{euros(total)}{monthly > 0 && <span className="font-normal text-mute"> + {euros(monthly)}/mois</span>}</span>
+                    <span>{p.pack?.name ?? "Sans pack"}</span>
+                    <span className={cn("tnum", qt.remaining === 0 && qt.included > 0 && "text-warn")}>{qt.used}/{qt.included} modif.</span>
+                    {p.tasks.length > 0 && <span className="tnum">{done}/{p.tasks.length} tâches</span>}
+                    {p.dueDate && <span className={cn(late && "font-medium text-danger")}>Livraison {fmtDate(p.dueDate)}</span>}
+                  </div>
+                </Link>
+              );
+            })}
+          </div>
+          {/* Desktop : tableau détaillé */}
+          <div className="hidden overflow-hidden rounded-xl border border-line bg-panel sm:block">
+            <div className="overflow-x-auto">
+              <table className="tbl">
               <thead><tr><th>Projet</th><th>Client</th><th>Pack</th><th className="num">Montant</th><th>Options</th><th>Statut</th><th>Modifs</th><th>Tâches</th><th>Créé</th><th>Livraison</th></tr></thead>
               <tbody>
                 {rows.map(({ p, total, monthly, qt, late }) => {
@@ -92,8 +119,9 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
                 })}
               </tbody>
             </table>
+            </div>
           </div>
-        </div>
+        </>
       )}
     </>
   );
