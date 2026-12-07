@@ -57,7 +57,7 @@ export const ThemeSchema = z.object({
   fonts: z.object({ heading: z.string().min(1), body: z.string().min(1) }),
   radius: z.enum(["none", "sm", "md", "lg", "full"]).default("md"),
   buttonStyle: z.enum(["solid", "outline", "pill"]).default("solid"),
-  headerStyle: z.enum(["solid", "transparent", "centered"]).default("solid"),
+  headerStyle: z.enum(["solid", "transparent", "centered", "dark"]).default("solid"),
   density: z.enum(["compact", "normal", "airy"]).default("normal"),
   animations: z.boolean().default(true),
 });
