@@ -156,3 +156,34 @@ export async function notifyNewSubmission(opts: {
 
   return { email, sms, telegram };
 }
+
+/**
+ * Prévient l'agence qu'un prospect vient d'ouvrir (ou rouvrir) l'aperçu de son
+ * site — le meilleur moment pour le relancer. Best-effort, ne throw jamais.
+ * Destinataire = l'agence (TELEGRAM_CHAT_ID global en priorité), pas le client.
+ */
+export async function notifyPreviewViewed(opts: {
+  company: string;
+  firstView: boolean;
+  email?: string | null;
+  telegramChatId?: string | null;
+}): Promise<{ email: boolean; telegram: boolean }> {
+  const title = opts.firstView ? "Premier regard sur l'aperçu 👀" : "Le prospect a rouvert son aperçu 👀";
+  const line = `${opts.company} vient de ${opts.firstView ? "ouvrir" : "rouvrir"} l'aperçu de son site.`;
+  const tip = "C'est le bon moment pour le relancer.";
+  let email = false, telegram = false;
+
+  const tgChat = opts.telegramChatId || process.env.TELEGRAM_CHAT_ID;
+  if (telegramBotReady() && tgChat) {
+    telegram = await sendTelegram(`🔔 <b>${esc(title)}</b>\n\n${esc(line)}\n\n👉 ${esc(tip)}`, tgChat);
+  }
+  if (opts.email && emailConfigured()) {
+    const html = `<div style="font-family:system-ui,Arial,sans-serif;max-width:520px;margin:auto">
+      <h2 style="margin:0 0 8px">${esc(title)}</h2>
+      <p style="font-size:15px;margin:0 0 12px">${esc(line)}</p>
+      <p style="color:#666;font-size:13px">👉 ${esc(tip)} ${new Date().toLocaleString("fr-BE")}</p>
+    </div>`;
+    email = await sendEmail(opts.email, `👀 ${opts.company} regarde son site`, html);
+  }
+  return { email, telegram };
+}
