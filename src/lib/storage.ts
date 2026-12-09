@@ -39,20 +39,64 @@ const isDb = (p: string) => p.startsWith("db/");
 const dbId = (p: string) => p.replace(/^db\//, "").replace(/\.[a-z0-9]+$/i, "");
 
 /**
- * Recadre un logo sur son contenu : supprime les marges vides (transparentes ou de la couleur du fond)
- * qui font paraître le logo minuscule dans l'en-tête. En cas d'échec, le fichier d'origine est gardé.
+ * Fond uni autour d'un logo (blanc, gris…) rendu transparent, par remplissage depuis les bords :
+ * seuls les pixels de la couleur du fond *reliés au bord* deviennent transparents, les gris du logo
+ * lui-même (chrome, ombres) sont conservés. Modifie `px` ; renvoie false si l'image n'a pas de fond uni
+ * (le tableau doit alors être ignoré).
+ */
+export function removeFlatBackground(px: Uint8Array, w: number, h: number, tol = 26): boolean {
+  const at = (x: number, y: number) => (y * w + x) * 4;
+  const corners = [at(0, 0), at(w - 1, 0), at(0, h - 1), at(w - 1, h - 1)];
+  // Déjà transparent sur les bords : rien à faire.
+  if (corners.every((i) => px[i + 3] < 16)) return false;
+  const [r0, g0, b0] = [0, 1, 2].map((k) => Math.round(corners.reduce((a, i) => a + px[i + k], 0) / 4));
+  const dist = (i: number) => Math.max(Math.abs(px[i] - r0), Math.abs(px[i + 1] - g0), Math.abs(px[i + 2] - b0));
+  if (corners.some((i) => dist(i) > tol)) return false; // coins de couleurs différentes : pas un fond uni
+  const seen = new Uint8Array(w * h);
+  const stack: number[] = [];
+  const push = (x: number, y: number) => { const n = y * w + x; if (!seen[n]) { seen[n] = 1; stack.push(n); } };
+  for (let x = 0; x < w; x++) { push(x, 0); push(x, h - 1); }
+  for (let y = 0; y < h; y++) { push(0, y); push(w - 1, y); }
+  let cleared = 0;
+  while (stack.length) {
+    const n = stack.pop()!;
+    const i = n * 4;
+    const d = dist(i);
+    if (d > tol * 2) continue;
+    // Bord adouci : transparence partielle entre tol et 2×tol pour éviter un liseré gris.
+    px[i + 3] = d <= tol ? 0 : Math.min(px[i + 3], Math.round(((d - tol) / tol) * 255));
+    cleared++;
+    if (d > tol) continue;
+    const x = n % w, y = (n - x) / w;
+    if (x > 0) push(x - 1, y);
+    if (x < w - 1) push(x + 1, y);
+    if (y > 0) push(x, y - 1);
+    if (y < h - 1) push(x, y + 1);
+  }
+  // Trop peu retiré : pas de vrai fond. Presque tout retiré : l'image *est* une couleur unie, on n'y touche pas.
+  return cleared > w * h * 0.05 && cleared < w * h * 0.9;
+}
+
+/**
+ * Prépare un logo pour l'en-tête : fond uni rendu transparent (PNG), puis marges vides retirées,
+ * pour qu'il s'affiche grand, net et sans rectangle autour. En cas d'échec, le fichier d'origine est gardé.
  */
 export async function trimLogo(buf: Buffer, mime: string): Promise<Buffer> {
   if (!/^image\/(png|jpeg|webp)$/.test(mime)) return buf;
   try {
     const sharp = (await import("sharp")).default;
-    const img = sharp(buf);
-    const meta = await img.metadata();
-    const { data, info } = await img.trim({ threshold: 18 }).toBuffer({ resolveWithObject: true });
-    // On ne garde le recadrage que s'il retire vraiment quelque chose et laisse un logo exploitable.
-    if (!meta.width || !meta.height || info.width < 16 || info.height < 16) return buf;
-    if (info.width * info.height > meta.width * meta.height * 0.92) return buf;
-    return data;
+    const meta = await sharp(buf).metadata();
+    if (!meta.width || !meta.height) return buf;
+    const { data, info } = await sharp(buf).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+    const px = new Uint8Array(data); // copie : on ne l'adopte que si un fond uni a bien été retiré
+    const changedBg = removeFlatBackground(px, info.width, info.height);
+    const base = sharp(changedBg ? Buffer.from(px) : data, { raw: { width: info.width, height: info.height, channels: 4 } });
+    const { data: out, info: o } = await base.png().toBuffer({ resolveWithObject: true }).then(({ data: p }) => sharp(p).trim({ threshold: 18 }).png().toBuffer({ resolveWithObject: true }));
+    if (o.width < 16 || o.height < 16) return buf;
+    const trimmedEnough = o.width * o.height <= meta.width * meta.height * 0.92;
+    if (!changedBg && !trimmedEnough) return buf;
+    // Le logo ne dépasse pas 1200 px de large : assez pour un écran Retina, bien plus léger.
+    return o.width > 1200 ? await sharp(out).resize({ width: 1200 }).png().toBuffer() : out;
   } catch {
     return buf;
   }

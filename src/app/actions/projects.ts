@@ -310,16 +310,15 @@ export async function quickPrice(input: string) {
   return parseEuros(input);
 }
 
-/** Recadre un logo déjà enregistré (marges vides retirées) et renvoie l'URL de la version recadrée. */
+/** Nettoie un logo déjà enregistré (fond uni rendu transparent, marges vides retirées) et renvoie l'URL de la version recadrée. */
 export async function trimLogoFile(url: string): Promise<ActionResult<{ url: string }>> {
   return run(async () => {
     await assertAdmin();
     const ref = url.startsWith("/api/files/") ? decodeURIComponent(url.slice("/api/files/".length)) : url;
-    const mime = mimeFromPath(ref);
     const buf = await readStored(ref);
-    const out = await trimLogo(buf, mime);
-    if (out === buf) return { ok: true, message: "Le logo est déjà bien cadré.", data: { url } };
-    const s = await saveBuffer(out, mime, "uploads/logos-trimmed");
-    return { ok: true, message: "Logo recadré", data: { url: fileUrl(s.path) } };
+    const out = await trimLogo(buf, mimeFromPath(ref));
+    if (out === buf) return { ok: true, message: "Le logo est déjà propre (fond transparent, bien cadré).", data: { url } };
+    const s = await saveBuffer(out, "image/png", "uploads/logos");
+    return { ok: true, message: "Logo nettoyé : fond retiré et recadré", data: { url: fileUrl(s.path) } };
   });
 }
