@@ -39,12 +39,13 @@ const isDb = (p: string) => p.startsWith("db/");
 const dbId = (p: string) => p.replace(/^db\//, "").replace(/\.[a-z0-9]+$/i, "");
 
 /**
- * Fond uni autour d'un logo (blanc, gris…) rendu transparent, par remplissage depuis les bords :
+ * Fond parfaitement uni autour d'un logo (blanc, gris…) rendu transparent, par remplissage depuis les bords
+ * (tolérance volontairement faible : un fond en dégradé ou un logo gris flou sont laissés tels quels) :
  * seuls les pixels de la couleur du fond *reliés au bord* deviennent transparents, les gris du logo
  * lui-même (chrome, ombres) sont conservés. Modifie `px` ; renvoie false si l'image n'a pas de fond uni
  * (le tableau doit alors être ignoré).
  */
-export function removeFlatBackground(px: Uint8Array, w: number, h: number, tol = 26): boolean {
+export function removeFlatBackground(px: Uint8Array, w: number, h: number, tol = 10): boolean {
   const at = (x: number, y: number) => (y * w + x) * 4;
   const corners = [at(0, 0), at(w - 1, 0), at(0, h - 1), at(w - 1, h - 1)];
   // Déjà transparent sur les bords : rien à faire.
