@@ -7,7 +7,7 @@ import { fd, run, type ActionResult } from "@/lib/action";
 import { logActivity } from "@/lib/activity";
 import { BriefSchema, parseBrief, parseHoursText, parseServicesText } from "@/lib/brief";
 import { PROJECT_STATUS_KEYS, projectStatus, SITE_TYPES } from "@/lib/constants";
-import { deleteStored, saveUpload, saveBuffer, readStored, fileUrl } from "@/lib/storage";
+import { deleteStored, saveUpload, saveBuffer, readStored, fileUrl, trimLogo, mimeFromPath } from "@/lib/storage";
 import { parseEuros } from "@/lib/money";
 import { getSettings } from "@/lib/queries";
 
@@ -308,4 +308,18 @@ export async function duplicateProject(projectId: string): Promise<ActionResult<
 
 export async function quickPrice(input: string) {
   return parseEuros(input);
+}
+
+/** Recadre un logo déjà enregistré (marges vides retirées) et renvoie l'URL de la version recadrée. */
+export async function trimLogoFile(url: string): Promise<ActionResult<{ url: string }>> {
+  return run(async () => {
+    await assertAdmin();
+    const ref = url.startsWith("/api/files/") ? decodeURIComponent(url.slice("/api/files/".length)) : url;
+    const mime = mimeFromPath(ref);
+    const buf = await readStored(ref);
+    const out = await trimLogo(buf, mime);
+    if (out === buf) return { ok: true, message: "Le logo est déjà bien cadré.", data: { url } };
+    const s = await saveBuffer(out, mime, "uploads/logos-trimmed");
+    return { ok: true, message: "Logo recadré", data: { url: fileUrl(s.path) } };
+  });
 }

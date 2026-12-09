@@ -41,7 +41,7 @@ async function compressImage(file: File): Promise<File> {
   }
 }
 import { aiEditTemplate, saveTemplateDoc } from "@/app/actions/templates";
-import { uploadAssets, deleteAsset } from "@/app/actions/projects";
+import { uploadAssets, deleteAsset, trimLogoFile } from "@/app/actions/projects";
 import { stockSearch, importStockPhoto } from "@/app/actions/stock";
 import type { StockPhoto } from "@/lib/images/pexels";
 
@@ -535,6 +535,8 @@ function ThemePanel({ doc, commit }: { doc: SiteDoc; commit: (d: SiteDoc) => voi
 }
 
 function InfosPanel({ doc, commit, onPickImage }: { doc: SiteDoc; commit: (d: SiteDoc) => void; onPickImage: (apply: (url: string) => void) => void }) {
+  const [trimming, startTrim] = useTransition();
+  const toast = useToast();
   const m = doc.meta;
   const setMeta = (patch: Partial<SiteDoc["meta"]>) => commit({ ...doc, meta: { ...m, ...patch } });
   const F = ({ k, label }: { k: "businessName" | "tagline" | "phone" | "whatsapp" | "email" | "address" | "postalCode" | "city" | "schemaType" | "siteUrl"; label: string }) => (
@@ -556,7 +558,7 @@ function InfosPanel({ doc, commit, onPickImage }: { doc: SiteDoc; commit: (d: Si
       <F k="siteUrl" label="URL du site (canonique)" />
       <div className="border-t border-line-2 pt-3">
         <span className="label">Logo</span>
-        <div className="flex gap-2">{doc.nav.logo && <img src={doc.nav.logo} alt="" className="h-9 w-14 rounded border border-line object-contain" />}<button className="rounded-md border border-line px-2 text-[12px] hover:bg-hover" onClick={() => onPickImage((url) => commit({ ...doc, nav: { ...doc.nav, logo: url } }))}>Choisir</button>{doc.nav.logo && <button className="text-[12px] text-danger" onClick={() => commit({ ...doc, nav: { ...doc.nav, logo: "" } })}>Retirer</button>}</div>
+        <div className="flex gap-2">{doc.nav.logo && <img src={doc.nav.logo} alt="" className="h-9 w-14 rounded border border-line object-contain" />}<button className="rounded-md border border-line px-2 text-[12px] hover:bg-hover" onClick={() => onPickImage((url) => commit({ ...doc, nav: { ...doc.nav, logo: url } }))}>Choisir</button>{doc.nav.logo && <button className="rounded-md border border-line px-2 text-[12px] hover:bg-hover disabled:opacity-50" disabled={trimming} title="Retire les marges vides autour du logo pour qu'il s'affiche plus grand et plus net" onClick={() => startTrim(async () => { const r = await trimLogoFile(doc.nav.logo); if (r.ok) { const url = (r.data as { url: string } | undefined)?.url; if (url && url !== doc.nav.logo) commit({ ...doc, nav: { ...doc.nav, logo: url } }); toast.success(r.message ?? "Logo recadré"); } else toast.error(r.message); })}>{trimming ? "Recadrage…" : "Recadrer"}</button>}{doc.nav.logo && <button className="text-[12px] text-danger" onClick={() => commit({ ...doc, nav: { ...doc.nav, logo: "" } })}>Retirer</button>}</div>
       </div>
       <label className="block"><span className="label">Texte du logo (si pas d&apos;image)</span><input className="field h-8 text-[13px]" defaultValue={doc.nav.logoText} onBlur={(e) => commit({ ...doc, nav: { ...doc.nav, logoText: e.target.value } })} /></label>
       <div className="grid grid-cols-2 gap-2">

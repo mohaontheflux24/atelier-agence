@@ -38,7 +38,28 @@ const isUrl = (p: string) => /^https?:\/\//.test(p);
 const isDb = (p: string) => p.startsWith("db/");
 const dbId = (p: string) => p.replace(/^db\//, "").replace(/\.[a-z0-9]+$/i, "");
 
+/**
+ * Recadre un logo sur son contenu : supprime les marges vides (transparentes ou de la couleur du fond)
+ * qui font paraître le logo minuscule dans l'en-tête. En cas d'échec, le fichier d'origine est gardé.
+ */
+export async function trimLogo(buf: Buffer, mime: string): Promise<Buffer> {
+  if (!/^image\/(png|jpeg|webp)$/.test(mime)) return buf;
+  try {
+    const sharp = (await import("sharp")).default;
+    const img = sharp(buf);
+    const meta = await img.metadata();
+    const { data, info } = await img.trim({ threshold: 18 }).toBuffer({ resolveWithObject: true });
+    // On ne garde le recadrage que s'il retire vraiment quelque chose et laisse un logo exploitable.
+    if (!meta.width || !meta.height || info.width < 16 || info.height < 16) return buf;
+    if (info.width * info.height > meta.width * meta.height * 0.92) return buf;
+    return data;
+  } catch {
+    return buf;
+  }
+}
+
 export async function saveBuffer(buf: Buffer, mime: string, folder = "uploads"): Promise<StoredFile> {
+  if (folder === "uploads/logos") buf = await trimLogo(buf, mime);
   const ext = extFor(mime);
   if (buf.length > MAX_UPLOAD_BYTES) throw new Error("Fichier trop volumineux (12 Mo maximum)");
   const name = `${randomBytes(18).toString("base64url")}.${ext}`;

@@ -27,3 +27,20 @@ describe("métiers du bâtiment (Belgique francophone)", () => {
     }
   });
 });
+
+import { siteCountry, waHref, fullAddress } from "@/lib/site/render";
+
+describe("coordonnées belges", () => {
+  const m = { address: "Rue des Moissons 3, 1210 Saint-Josse-ten-Noode", postalCode: "1210", city: "Bruxelles", phone: "0488 34 34 30" };
+  it("déduit la Belgique et le bon indicatif WhatsApp", () => {
+    expect(siteCountry(m)).toBe("BE");
+    expect(waHref("0488 34 34 30", "BE")).toBe("https://wa.me/32488343430");
+    expect(waHref("06 12 34 56 78", "FR")).toBe("https://wa.me/33612345678");
+    expect(waHref("+32 488 34 34 30", "BE")).toBe("https://wa.me/32488343430");
+    expect(siteCountry({ postalCode: "75011", city: "Paris" })).toBe("FR");
+  });
+  it("ne répète pas le code postal déjà présent dans l'adresse", () => {
+    expect(fullAddress(m)).toBe("Rue des Moissons 3, 1210 Saint-Josse-ten-Noode");
+    expect(fullAddress({ address: "Rue Neuve 5", postalCode: "4000", city: "Liège" })).toBe("Rue Neuve 5, 4000 Liège");
+  });
+});

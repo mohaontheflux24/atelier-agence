@@ -53,10 +53,39 @@ function safeHref(h: unknown): string {
 function phoneHref(p: string) {
   return "tel:" + p.replace(/[^\d+]/g, "");
 }
-function waHref(p: string) {
+type Country = "BE" | "FR";
+type AddrMeta = { address?: string; postalCode?: string; city?: string; phone?: string; whatsapp?: string };
+/** Pays du commerce, déduit du code postal (4 chiffres = Belgique, 5 = France), sinon des numéros. */
+export function siteCountry(m: AddrMeta): Country {
+  const pc = (m.postalCode || "").trim() || ((m.address || "").match(/\b\d{4,5}\b(?=\s+\D)/)?.[0] ?? "");
+  if (/^\d{4}$/.test(pc)) return "BE";
+  if (/^\d{5}$/.test(pc)) return "FR";
+  const nums = [m.phone, m.whatsapp].map((x) => (x || "").replace(/[^\d+]/g, ""));
+  if (nums.some((n) => /^(\+|00)32/.test(n) || /^0\d{8}$/.test(n))) return "BE";
+  if (/belgique|belgium|bruxelles|brussel/i.test(`${m.city ?? ""} ${m.address ?? ""}`)) return "BE";
+  return "FR";
+}
+export function waHref(p: string, country: Country = "FR") {
   let d = p.replace(/[^\d]/g, "");
-  if (d.startsWith("0") && d.length === 10) d = "33" + d.slice(1);
+  if (d.startsWith("00")) d = d.slice(2);
+  else if (d.startsWith("0")) d = (country === "BE" ? "32" : "33") + d.slice(1);
   return "https://wa.me/" + d;
+}
+/** Adresse complète sans répéter le code postal / la ville déjà saisis dans le champ adresse. */
+export function fullAddress(m: AddrMeta) {
+  const a = (m.address || "").trim();
+  const tail = [m.postalCode, m.city].filter(Boolean).join(" ");
+  if (!a) return tail;
+  const low = a.toLowerCase();
+  if (m.postalCode && low.includes(m.postalCode.trim().toLowerCase())) return a;
+  if (!m.postalCode && m.city && low.includes(m.city.trim().toLowerCase())) return a;
+  return [a, tail].filter(Boolean).join(", ");
+}
+function streetOnly(m: AddrMeta) {
+  const a = (m.address || "").trim();
+  const pc = (m.postalCode || "").trim();
+  const i = pc ? a.indexOf(pc) : -1;
+  return i > 0 ? a.slice(0, i).replace(/[\s,–-]+$/, "") : a;
 }
 
 class Ctx {
@@ -83,7 +112,7 @@ class Ctx {
     const v = s(h).trim();
     if (v.startsWith("page:")) return esc(this.o.pageHref(v.slice(5)));
     if (v === "tel:" && this.doc.meta.phone) return phoneHref(this.doc.meta.phone);
-    if (v === "whatsapp:" && (this.doc.meta.whatsapp || this.doc.meta.phone)) return waHref(this.doc.meta.whatsapp || this.doc.meta.phone);
+    if (v === "whatsapp:" && (this.doc.meta.whatsapp || this.doc.meta.phone)) return waHref(this.doc.meta.whatsapp || this.doc.meta.phone, siteCountry(this.doc.meta));
     return safeHref(v);
   }
   head(p: R, fallbackTitle = "") {
@@ -283,10 +312,10 @@ const hours: Renderer = (c, p, v) => {
 
 function contactInfo(c: Ctx) {
   const m = c.doc.meta;
-  const addr = [m.address, [m.postalCode, m.city].filter(Boolean).join(" ")].filter(Boolean).join(", ");
+  const addr = fullAddress(m);
   return `<ul class="cinfo">
 ${m.phone ? `<li>${icon("phone", 18)}<a href="${phoneHref(m.phone)}">${esc(m.phone)}</a></li>` : ""}
-${m.whatsapp ? `<li>${icon("whatsapp", 18)}<a href="${waHref(m.whatsapp)}" target="_blank" rel="noopener">WhatsApp</a></li>` : ""}
+${m.whatsapp ? `<li>${icon("whatsapp", 18)}<a href="${waHref(m.whatsapp, siteCountry(m))}" target="_blank" rel="noopener">WhatsApp</a></li>` : ""}
 ${m.email ? `<li>${icon("mail", 18)}<a href="mailto:${esc(m.email)}">${esc(m.email)}</a></li>` : ""}
 ${addr ? `<li>${icon("pin", 18)}<span>${esc(addr)}</span></li>` : ""}
 </ul>`;
@@ -294,7 +323,7 @@ ${addr ? `<li>${icon("pin", 18)}<span>${esc(addr)}</span></li>` : ""}
 
 function mapEmbed(c: Ctx) {
   const m = c.doc.meta;
-  const q = [m.address, m.postalCode, m.city].filter(Boolean).join(" ") || m.businessName;
+  const q = fullAddress(m) || m.businessName;
   if (!m.address && !m.city) return "";
   return `<div class="map"><iframe title="Plan d'accès" loading="lazy" referrerpolicy="no-referrer-when-downgrade" src="https://www.google.com/maps?q=${encodeURIComponent(q)}&output=embed"></iframe></div>`;
 }
@@ -428,7 +457,7 @@ function footer(c: Ctx): string {
 function floating(c: Ctx): string {
   const m = c.doc.meta;
   const out: string[] = [];
-  if (c.doc.floating.whatsapp && (m.whatsapp || m.phone)) out.push(`<a class="fab fab-wa" href="${waHref(m.whatsapp || m.phone)}" target="_blank" rel="noopener" aria-label="WhatsApp">${icon("whatsapp", 22)}</a>`);
+  if (c.doc.floating.whatsapp && (m.whatsapp || m.phone)) out.push(`<a class="fab fab-wa" href="${waHref(m.whatsapp || m.phone, siteCountry(m))}" target="_blank" rel="noopener" aria-label="WhatsApp">${icon("whatsapp", 22)}</a>`);
   if (c.doc.floating.call && m.phone) out.push(`<a class="fab fab-call" href="${phoneHref(m.phone)}" aria-label="Appeler">${icon("phone", 22)}</a>`);
   return out.length ? `<div class="fabs">${out.join("")}</div>` : "";
 }
@@ -444,7 +473,7 @@ function jsonLd(c: Ctx): string {
     ...(m.phone ? { telephone: m.phone } : {}),
     ...(m.email ? { email: m.email } : {}),
     ...(m.siteUrl || c.o.canonicalBase ? { url: m.siteUrl || c.o.canonicalBase } : {}),
-    ...(m.address || m.city ? { address: { "@type": "PostalAddress", streetAddress: m.address, postalCode: m.postalCode, addressLocality: m.city, addressCountry: "FR" } } : {}),
+    ...(m.address || m.city ? { address: { "@type": "PostalAddress", streetAddress: streetOnly(m), postalCode: m.postalCode, addressLocality: m.city, addressCountry: siteCountry(m) } } : {}),
     ...(m.areaServed.length ? { areaServed: m.areaServed } : {}),
     ...(m.hours.length ? { openingHours: m.hours.map((h) => `${h.day} ${h.hours}`) } : {}),
   };
@@ -500,7 +529,7 @@ h1{font-size:clamp(2.4rem,6vw,4.6rem)}h2{font-size:clamp(1.9rem,4vw,3rem)}h3{fon
 .lang-sw{display:inline-flex;align-items:center;gap:7px;font-size:.82rem;font-weight:700;letter-spacing:.02em}.lang-sw a{text-decoration:none;color:inherit;opacity:.5}.lang-sw a:hover{opacity:1}.lang-sw span{color:var(--primary)}.logo-txt{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.logo-img{height:44px;width:auto}.logo-txt{font-family:var(--fh);font-weight:700;font-size:1.25rem;letter-spacing:-.01em}
 .nav{display:flex;gap:26px}.nav a{text-decoration:none;font-size:.95rem;color:var(--muted);transition:color .2s}.nav a:hover,.nav a[aria-current]{color:var(--text)}.h-act{display:flex;align-items:center;gap:10px}
 .burger{display:none;background:none;border:0;color:inherit;padding:8px;cursor:pointer}
-.site-h.h-dark{background:#0f0f11;color:#fff;border-bottom-color:#26262b}.h-dark .nav a{color:rgba(255,255,255,.7)}.h-dark .nav a:hover,.h-dark .nav a[aria-current]{color:#fff}.h-dark .logo-txt{color:#fff}
+.site-h.h-dark{background:#0f0f11;color:#fff;border-bottom-color:#26262b}.h-dark .nav a{color:rgba(255,255,255,.7)}.h-dark .nav a:hover,.h-dark .nav a[aria-current]{color:#fff}.h-dark .logo-txt{color:#fff}.h-dark .btn-primary{box-shadow:0 0 0 1px rgba(255,255,255,.22)}
 @media (max-width:860px){.h-dark .nav{background:#0f0f11;border-bottom-color:#26262b}.h-dark .nav a{border-bottom-color:#26262b}}
 .h-centered .h-in{flex-wrap:wrap;height:auto;padding-top:14px;padding-bottom:14px;justify-content:center}.h-centered .logo{margin:0 auto;width:100%;justify-content:center}
 @media (max-width:860px){.burger{display:inline-flex}.nav{display:none;position:absolute;left:0;right:0;top:100%;flex-direction:column;gap:0;background:var(--bg);border-bottom:1px solid var(--border);padding:8px clamp(18px,4vw,40px) 18px}.nav.open{display:flex}.nav a{padding:12px 0;border-bottom:1px solid var(--border);font-size:1.05rem}.h-act .btn span{display:none}.h-act .btn-sm{padding:.55em .85em;font-size:.8rem}.logo-txt{font-size:1.08rem}.h-in{gap:12px}.h-centered .logo{width:auto;margin-right:auto}.h-centered .h-in{flex-wrap:nowrap}}
