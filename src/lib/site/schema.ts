@@ -43,7 +43,7 @@ export const SECTION_LABELS: Record<SectionType, string> = {
   quote: "Demande de devis", zone: "Zone d'intervention", text: "Texte libre", custom: "HTML personnalisé",
 };
 
-export const STYLES = ["editorial", "bold", "minimal", "luxury", "industrial", "warm", "fresh", "playful"] as const;
+export const STYLES = ["editorial", "bold", "minimal", "luxury", "industrial", "warm", "fresh", "playful", "cinematic"] as const;
 export type SiteStyle = (typeof STYLES)[number];
 
 const colorRe = /^#[0-9a-fA-F]{3,8}$/;

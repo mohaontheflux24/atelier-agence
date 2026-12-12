@@ -598,6 +598,21 @@ const STYLE_CSS: Record<string, string> = {
   warm: `:root{--hw:700;--hls:-0.015em}.card{box-shadow:0 1px 2px rgba(0,0,0,.04),0 10px 30px -12px rgba(0,0,0,.12);border-color:transparent}.eyebrow{font-family:var(--fh);text-transform:none;letter-spacing:0;font-size:1.05rem;font-style:italic}`,
   fresh: `:root{--hw:700;--hls:-0.025em}.card{box-shadow:0 12px 40px -18px color-mix(in srgb,var(--primary) 45%,transparent);border-color:color-mix(in srgb,var(--primary) 10%,var(--border))}.sec-hero{background:radial-gradient(1000px 500px at 85% 0%,color-mix(in srgb,var(--primary) 12%,transparent),transparent)}`,
   playful: `:root{--hw:800;--hls:-0.03em}.card{border-width:2px;border-color:var(--text);box-shadow:5px 5px 0 var(--text)}.btn{box-shadow:3px 3px 0 var(--text)}.btn:hover{transform:translate(-1px,-1px);box-shadow:4px 4px 0 var(--text)}.eyebrow{color:var(--primary)}`,
+  cinematic: `:root{--hw:800;--ht:uppercase;--hls:-0.02em}
+h1{font-size:clamp(3rem,9vw,7rem);line-height:.92}h2{font-size:clamp(2.2rem,5.5vw,4.4rem);line-height:.96}h3{text-transform:none;font-weight:700}
+.eyebrow{letter-spacing:.34em;font-size:.72rem;font-weight:600;color:var(--accent)}
+.lead{font-size:clamp(1.12rem,1.9vw,1.4rem);max-width:56ch}
+.btn{text-transform:uppercase;letter-spacing:.14em;font-size:.8rem;font-weight:700;padding:1.1em 2.1em}
+.nav a{text-transform:uppercase;letter-spacing:.14em;font-size:.76rem;font-weight:600}
+.logo-txt{text-transform:uppercase;letter-spacing:.18em;font-weight:800;font-size:1.1rem}
+.site-h{background:color-mix(in srgb,var(--bg) 55%,transparent);border-bottom-color:transparent}
+.card{background:color-mix(in srgb,var(--surface) 72%,transparent);border-color:color-mix(in srgb,#fff 12%,transparent);backdrop-filter:saturate(1.2) blur(6px)}
+.feat svg,.ico{color:var(--accent)}.svc-num li{border-top-color:var(--accent)}
+.v-fullbleed{min-height:min(100vh,980px)}.v-fullbleed h1{font-size:clamp(3.2rem,10vw,8rem);line-height:.9;text-shadow:0 2px 40px rgba(0,0,0,.4)}
+.hero-shade{background:linear-gradient(180deg,rgba(0,0,0,.22),rgba(0,0,0,.5) 50%,rgba(0,0,0,.92))}
+.v-fullbleed .hero-copy{max-width:900px}
+.hero-bg img{animation:kb 22s ease-out forwards}@keyframes kb{from{transform:scale(1.14)}to{transform:scale(1)}}
+@media(prefers-reduced-motion:reduce){.hero-bg img{animation:none}}`,
 };
 
 /* ------------------------------------------------------------------ JS */

@@ -126,11 +126,32 @@ export function generateLocalSite(input: GenerationInput): SiteDoc {
     : wantsQuote ? { label: "Demander un devis", href: "#devis" } : { label: "Nous contacter", href: "#contact" };
   const phoneCta = b.phone ? { label: `Appeler le ${b.phone}`, href: "tel:" } : { label: "", href: "" };
 
+  const immersive = !!input.immersive;
   const theme = input.baseDoc ? input.baseDoc.theme : { ...preset.theme, colors: { ...preset.theme.colors } };
   if (tier === "premium") theme.animations = true;
   if (tier === "starter") theme.animations = false;
+  // Style « cinématique premium » : thème sombre immersif, grands titres, défilé plein écran.
+  // On garde la couleur d'accent du secteur (le « pop ») et on passe tout le reste en sombre.
+  if (immersive && !input.baseDoc) {
+    theme.style = "cinematic";
+    theme.animations = true;
+    theme.headerStyle = "transparent";
+    theme.radius = theme.radius === "full" ? "lg" : theme.radius;
+    const accent = preset.theme.colors.accent || preset.theme.colors.primary;
+    theme.colors = {
+      ...theme.colors,
+      bg: "#0b0b0d",
+      surface: "#16161a",
+      text: "#f6f5f3",
+      muted: "#a6a6ad",
+      border: "#2a2a30",
+      primary: accent,
+      onPrimary: "#0b0b0d",
+      accent,
+    };
+  }
 
-  const hero = sec("hero", input.baseDoc?.pages[0]?.sections.find((s) => s.type === "hero")?.variant ?? preset.heroVariant, {
+  const hero = sec("hero", input.baseDoc?.pages[0]?.sections.find((s) => s.type === "hero")?.variant ?? (immersive && !input.baseDoc ? "fullbleed" : preset.heroVariant), {
     eyebrow: [preset.label, b.city].filter(Boolean).join(" · "),
     title: heroTitle(preset, b, name),
     subtitle: tagline,
@@ -150,7 +171,6 @@ export function generateLocalSite(input: GenerationInput): SiteDoc {
   // Section immersive (effet au défilement).
   // - En style immersif : toujours présente (même sans photo : l'image sera à déposer ensuite).
   // - Sinon : seulement si une image est disponible et hors starter.
-  const immersive = !!input.immersive;
   const showcase = immersive || (tier !== "starter" && photos.length) ? sec("showcase", "scroll", {
     eyebrow: "En détail",
     title: isFood ? "Nos créations de près" : "Notre savoir-faire en détail",
@@ -216,5 +236,5 @@ export function generateLocalSite(input: GenerationInput): SiteDoc {
     footer: { text: tagline, showHours: true, showContact: true, cta: null },
     floating: { call: !!b.phone, whatsapp: wantsWa && !!(b.whatsapp || b.phone) },
     pages,
-  }), input.baseDoc ? undefined : preset.palette));
+  }), input.baseDoc || immersive ? undefined : preset.palette));
 }
