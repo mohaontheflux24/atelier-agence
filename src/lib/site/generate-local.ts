@@ -23,6 +23,8 @@ export interface GenerationInput {
   instructions?: string;
   /** Style « immersif » (effets au défilement) demandé à la création. */
   immersive?: boolean;
+  /** Style « cinématique premium » : thème sombre haut de gamme + effets au défilement. */
+  cinematic?: boolean;
   /** Template de base éventuel (on garde le thème et la structure) */
   baseDoc?: SiteDoc | null;
 }
@@ -100,6 +102,34 @@ function menuFromText(t: string) {
   return cats;
 }
 
+/**
+ * Transforme un site en rendu « cinématique premium » : thème sombre haut de gamme,
+ * grands titres, en-tête transparent, hero plein écran. On conserve la couleur d'accent
+ * (la touche vive de la marque) et on repasse le garde-contraste pour rester lisible.
+ */
+export function applyCinematicTheme(doc: SiteDoc): SiteDoc {
+  const accent = doc.theme.colors.accent || doc.theme.colors.primary;
+  const theme: SiteDoc["theme"] = {
+    ...doc.theme,
+    style: "cinematic",
+    animations: true,
+    headerStyle: "transparent",
+    radius: doc.theme.radius === "full" ? "lg" : doc.theme.radius,
+    colors: {
+      ...doc.theme.colors,
+      bg: "#0b0b0d", surface: "#16161a", text: "#f6f5f3", muted: "#a6a6ad",
+      border: "#2a2a30", primary: accent, onPrimary: "#0b0b0d", accent,
+    },
+  };
+  // Le premier hero de la page d'accueil passe en plein écran.
+  const pages = doc.pages.map((pg, pi) => {
+    if (pi !== 0) return pg;
+    let done = false;
+    return { ...pg, sections: pg.sections.map((s) => (!done && s.type === "hero" ? ((done = true), { ...s, variant: "fullbleed" }) : s)) };
+  });
+  return enforceReadableTheme({ ...doc, theme, pages });
+}
+
 export function generateLocalSite(input: GenerationInput): SiteDoc {
   const b = input.brief;
   const preset = findPreset(input.sector);
@@ -127,31 +157,12 @@ export function generateLocalSite(input: GenerationInput): SiteDoc {
   const phoneCta = b.phone ? { label: `Appeler le ${b.phone}`, href: "tel:" } : { label: "", href: "" };
 
   const immersive = !!input.immersive;
+  const cinematic = !!input.cinematic && !input.baseDoc;
   const theme = input.baseDoc ? input.baseDoc.theme : { ...preset.theme, colors: { ...preset.theme.colors } };
   if (tier === "premium") theme.animations = true;
   if (tier === "starter") theme.animations = false;
-  // Style « cinématique premium » : thème sombre immersif, grands titres, défilé plein écran.
-  // On garde la couleur d'accent du secteur (le « pop ») et on passe tout le reste en sombre.
-  if (immersive && !input.baseDoc) {
-    theme.style = "cinematic";
-    theme.animations = true;
-    theme.headerStyle = "transparent";
-    theme.radius = theme.radius === "full" ? "lg" : theme.radius;
-    const accent = preset.theme.colors.accent || preset.theme.colors.primary;
-    theme.colors = {
-      ...theme.colors,
-      bg: "#0b0b0d",
-      surface: "#16161a",
-      text: "#f6f5f3",
-      muted: "#a6a6ad",
-      border: "#2a2a30",
-      primary: accent,
-      onPrimary: "#0b0b0d",
-      accent,
-    };
-  }
 
-  const hero = sec("hero", input.baseDoc?.pages[0]?.sections.find((s) => s.type === "hero")?.variant ?? (immersive && !input.baseDoc ? "fullbleed" : preset.heroVariant), {
+  const hero = sec("hero", input.baseDoc?.pages[0]?.sections.find((s) => s.type === "hero")?.variant ?? (cinematic ? "fullbleed" : preset.heroVariant), {
     eyebrow: [preset.label, b.city].filter(Boolean).join(" · "),
     title: heroTitle(preset, b, name),
     subtitle: tagline,
@@ -171,7 +182,7 @@ export function generateLocalSite(input: GenerationInput): SiteDoc {
   // Section immersive (effet au défilement).
   // - En style immersif : toujours présente (même sans photo : l'image sera à déposer ensuite).
   // - Sinon : seulement si une image est disponible et hors starter.
-  const showcase = immersive || (tier !== "starter" && photos.length) ? sec("showcase", "scroll", {
+  const showcase = immersive || cinematic || (tier !== "starter" && photos.length) ? sec("showcase", "scroll", {
     eyebrow: "En détail",
     title: isFood ? "Nos créations de près" : "Notre savoir-faire en détail",
     intro: "",
@@ -203,11 +214,11 @@ export function generateLocalSite(input: GenerationInput): SiteDoc {
   if (maxPages <= 1 || st === "VITRINE_SIMPLE") {
     // Starter : une page, jusqu'à 3 sections principales + en-tête + contact
     const main = isFood ? [menu, about, hoursSec] : [servicesSec, about, tier === "starter" ? null : featuresSec];
-    pages = [page("", "Accueil", [hero, immersive ? showcase : null, ...main.filter(Boolean).slice(0, 3), booking ?? quoteSec, contactSec])];
+    pages = [page("", "Accueil", [hero, immersive || cinematic ? showcase : null, ...main.filter(Boolean).slice(0, 3), booking ?? quoteSec, contactSec])];
   } else {
     const galleryOrNull = gallery.props.images && (gallery.props.images as unknown[]).length ? gallery : null;
     // En style immersif, la section au défilement passe juste après l'en-tête (plus visible).
-    const home = page("", "Accueil", immersive
+    const home = page("", "Accueil", immersive || cinematic
       ? [hero, showcase, isFood ? menu : servicesSec, featuresSec, galleryOrNull, testimonials, cta]
       : [hero, isFood ? menu : servicesSec, featuresSec, showcase, galleryOrNull, testimonials, cta]);
     const list: Page[] = [home];
@@ -224,7 +235,7 @@ export function generateLocalSite(input: GenerationInput): SiteDoc {
   }
   pages.push({ id: newId("p"), slug: "mentions-legales", title: "Mentions légales", inNav: false, seo: { ...seoBase("Mentions légales"), noindex: true }, sections: [sec("text", "narrow", { title: "Mentions légales", body: `${name}\n\nÉditeur du site : à compléter (raison sociale, SIRET, adresse, directeur de la publication).\n\nHébergeur : à compléter.\n\nDonnées personnelles : les informations envoyées via les formulaires servent uniquement à répondre à votre demande.` })] });
 
-  return enforceReadableTheme(colorizeDoc(fixAnchors({
+  const built = enforceReadableTheme(colorizeDoc(fixAnchors({
     version: 1,
     meta: {
       businessName: name, sector: preset.label, lang: "fr", tagline,
@@ -236,5 +247,6 @@ export function generateLocalSite(input: GenerationInput): SiteDoc {
     footer: { text: tagline, showHours: true, showContact: true, cta: null },
     floating: { call: !!b.phone, whatsapp: wantsWa && !!(b.whatsapp || b.phone) },
     pages,
-  }), input.baseDoc || immersive ? undefined : preset.palette));
+  }), input.baseDoc || cinematic ? undefined : preset.palette));
+  return cinematic ? applyCinematicTheme(built) : built;
 }

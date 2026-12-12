@@ -24,7 +24,7 @@ import { createPreviewLink, revokePreviewLink } from "@/app/actions/preview";
 import { generateSite } from "@/app/actions/site";
 import { saveNotifyEmail, connectProjectTelegram, disconnectProjectTelegram, sendTestNotification } from "@/app/actions/notifications";
 import { emailConfigured, telegramBotReady } from "@/lib/notify";
-import { Bell } from "lucide-react";
+import { Bell, Film } from "lucide-react";
 import { PricingEditor } from "./pricing-editor";
 import type { IntakeQuestion } from "@/lib/intake/questions";
 
@@ -126,7 +126,8 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
                   <div className="flex flex-wrap gap-2 text-[13px]">
                     <ActionButton size="sm" variant="accent" action={generateSite.bind(null, p.id, "ai")} confirm={{ title: "Régénérer le site avec l'IA ?", body: "Le site actuel sera remplacé. L'ancienne version reste récupérable dans l'historique de l'éditeur.", confirmLabel: "Régénérer (IA)" }} successMessage="Site régénéré"><Wand2 className="h-3.5 w-3.5" />Régénérer (IA)</ActionButton>
                     <ActionButton size="sm" action={generateSite.bind(null, p.id, "local")} confirm={{ title: "Régénérer avec le générateur structuré ?", body: "Reconstruit un site propre et coloré à partir des infos du projet. Le site actuel sera remplacé ; l'ancienne version reste dans l'historique de l'éditeur.", confirmLabel: "Régénérer" }} successMessage="Site régénéré">Générateur structuré</ActionButton>
-                    <ActionButton size="sm" action={generateSite.bind(null, p.id, "local", undefined, true)} confirm={{ title: "Régénérer en style immersif ?", body: "Reconstruit le site avec des sections immersives (effet de zoom au défilement). Ajoutez de belles photos au projet pour un meilleur rendu. L'ancienne version reste dans l'historique.", confirmLabel: "Régénérer en immersif" }} successMessage="Site régénéré (immersif)"><Wand2 className="h-3.5 w-3.5" />Immersif</ActionButton>
+                    <ActionButton size="sm" action={generateSite.bind(null, p.id, "local", undefined, "immersive")} confirm={{ title: "Régénérer en style immersif ?", body: "Reconstruit le site avec des sections immersives (effet de zoom au défilement). Ajoutez de belles photos au projet pour un meilleur rendu. L'ancienne version reste dans l'historique.", confirmLabel: "Régénérer en immersif" }} successMessage="Site régénéré (immersif)"><Wand2 className="h-3.5 w-3.5" />Immersif</ActionButton>
+                    <ActionButton size="sm" action={generateSite.bind(null, p.id, "local", undefined, "cinematic")} confirm={{ title: "Régénérer en style cinématique premium ?", body: "Reconstruit le site en rendu sombre haut de gamme : hero plein écran, très grands titres, zoom au défilement. L'effet « site qui se vend cher ». Idéal avec de belles photos sombres. L'ancienne version reste dans l'historique.", confirmLabel: "Régénérer en cinématique" }} successMessage="Site régénéré (cinématique premium)"><Film className="h-3.5 w-3.5" />Cinématique premium</ActionButton>
                   </div>
                 </div>
               </Panel>
