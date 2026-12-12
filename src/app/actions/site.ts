@@ -8,7 +8,7 @@ import { logActivity } from "@/lib/activity";
 import { parseBrief } from "@/lib/brief";
 import { asArray } from "@/lib/utils";
 import { fileUrl, readStored, saveBuffer } from "@/lib/storage";
-import { generateLocalSite, colorizeDoc, applyCinematicTheme, type GenerationInput } from "@/lib/site/generate-local";
+import { generateLocalSite, colorizeDoc, applyCinematicTheme, type GenerationInput, type CinematicAmbiance } from "@/lib/site/generate-local";
 import { findPreset } from "@/lib/site/presets";
 import { ensureLegalPages } from "@/lib/site/legal";
 import { safeParseSiteDoc, type SiteDoc } from "@/lib/site/schema";
@@ -19,7 +19,7 @@ import { buildImagePrompt, getImageProvider, type ImageSize } from "@/lib/images
 
 const MAX_VERSIONS = 120;
 
-async function generationInput(projectId: string, baseDoc?: SiteDoc | null, immersive = false, cinematic = false): Promise<GenerationInput> {
+async function generationInput(projectId: string, baseDoc?: SiteDoc | null, immersive = false, cinematic = false, cinematicAmbiance: CinematicAmbiance = "dark"): Promise<GenerationInput> {
   const p = await db.project.findUniqueOrThrow({ where: { id: projectId }, include: { client: true, pack: true, options: true, assets: true } });
   const brief = parseBrief(p.brief);
   const logo = p.assets.find((a) => a.id === brief.logoAssetId) ?? p.assets.find((a) => a.kind === "LOGO");
@@ -36,6 +36,7 @@ async function generationInput(projectId: string, baseDoc?: SiteDoc | null, imme
     instructions: brief.instructions,
     immersive,
     cinematic,
+    cinematicAmbiance,
     baseDoc: baseDoc ?? null,
   };
 }
@@ -51,7 +52,7 @@ async function saveDoc(projectId: string, doc: SiteDoc, label: string, source: s
   return site;
 }
 
-export async function generateSite(projectId: string, mode: "ai" | "local" | "template", templateId?: string, style: "classic" | "immersive" | "cinematic" = "classic"): Promise<ActionResult> {
+export async function generateSite(projectId: string, mode: "ai" | "local" | "template", templateId?: string, style: "classic" | "immersive" | "cinematic" | "cinematic-light" = "classic"): Promise<ActionResult> {
   return run(async () => {
     await assertAdmin();
     let base: SiteDoc | null = null;
@@ -62,8 +63,9 @@ export async function generateSite(projectId: string, mode: "ai" | "local" | "te
       if (!parsed.success) return { ok: false, message: "Template invalide" };
       base = parsed.data;
     }
-    const cinematic = style === "cinematic";
-    const input = await generationInput(projectId, base, style === "immersive" || cinematic, cinematic);
+    const cinematic = style === "cinematic" || style === "cinematic-light";
+    const ambiance: CinematicAmbiance = style === "cinematic-light" ? "light" : "dark";
+    const input = await generationInput(projectId, base, style === "immersive" || cinematic, cinematic, ambiance);
     const useAI = mode === "ai" || (mode === "template" && aiStatus().configured);
     if (mode === "ai" && !aiStatus().configured) return { ok: false, message: "IA non configurée : ajoutez ANTHROPIC_API_KEY." };
     let doc = useAI ? await generateSiteWithAI(input) : generateLocalSite(input);
@@ -86,7 +88,7 @@ export async function generateSite(projectId: string, mode: "ai" | "local" | "te
     }
     // Rendu « cinématique premium » : on force le thème sombre haut de gamme, quel que soit le
     // moteur (IA ou structuré). Idempotent si déjà appliqué côté générateur local.
-    if (cinematic && !base) doc = applyCinematicTheme(doc);
+    if (cinematic && !base) doc = applyCinematicTheme(doc, ambiance);
     if (!base) {
       const settings = await db.settings.findUnique({ where: { id: "default" } });
       doc = ensureLegalPages(doc, input.brief, {

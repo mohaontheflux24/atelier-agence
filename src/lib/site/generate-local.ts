@@ -23,8 +23,10 @@ export interface GenerationInput {
   instructions?: string;
   /** Style « immersif » (effets au défilement) demandé à la création. */
   immersive?: boolean;
-  /** Style « cinématique premium » : thème sombre haut de gamme + effets au défilement. */
+  /** Style « cinématique premium » : rendu haut de gamme + effets au défilement. */
   cinematic?: boolean;
+  /** Ambiance du rendu cinématique : "dark" (sombre, défaut) ou "light" (clair chic). */
+  cinematicAmbiance?: CinematicAmbiance;
   /** Template de base éventuel (on garde le thème et la structure) */
   baseDoc?: SiteDoc | null;
 }
@@ -102,23 +104,33 @@ function menuFromText(t: string) {
   return cats;
 }
 
+export type CinematicAmbiance = "dark" | "light";
+
 /**
- * Transforme un site en rendu « cinématique premium » : thème sombre haut de gamme,
- * grands titres, en-tête transparent, hero plein écran. On conserve la couleur d'accent
- * (la touche vive de la marque) et on repasse le garde-contraste pour rester lisible.
+ * Transforme un site en rendu « cinématique premium » : grands titres, hero plein écran,
+ * effets au défilement. Deux ambiances possibles :
+ *  - "dark"  : fond quasi noir, haut de gamme et dramatique (en-tête transparent).
+ *  - "light" : fond crème/clair chic, lumineux et épuré (en-tête net).
+ * Dans les deux cas on conserve la couleur d'accent de la marque et on repasse le
+ * garde-contraste pour rester lisible.
  */
-export function applyCinematicTheme(doc: SiteDoc): SiteDoc {
+export function applyCinematicTheme(doc: SiteDoc, ambiance: CinematicAmbiance = "dark"): SiteDoc {
   const accent = doc.theme.colors.accent || doc.theme.colors.primary;
+  const palette = ambiance === "light"
+    ? { bg: "#f6f4ef", surface: "#ffffff", text: "#15140f", muted: "#6c675e", border: "#e5e0d7" }
+    : { bg: "#0b0b0d", surface: "#16161a", text: "#f6f5f3", muted: "#a6a6ad", border: "#2a2a30" };
   const theme: SiteDoc["theme"] = {
     ...doc.theme,
     style: "cinematic",
     animations: true,
-    headerStyle: "transparent",
+    headerStyle: ambiance === "light" ? "solid" : "transparent",
     radius: doc.theme.radius === "full" ? "lg" : doc.theme.radius,
     colors: {
       ...doc.theme.colors,
-      bg: "#0b0b0d", surface: "#16161a", text: "#f6f5f3", muted: "#a6a6ad",
-      border: "#2a2a30", primary: accent, onPrimary: "#0b0b0d", accent,
+      ...palette,
+      primary: accent,
+      onPrimary: doc.theme.colors.onPrimary || "#ffffff",
+      accent,
     },
   };
   // Le premier hero de la page d'accueil passe en plein écran.
@@ -248,5 +260,5 @@ export function generateLocalSite(input: GenerationInput): SiteDoc {
     floating: { call: !!b.phone, whatsapp: wantsWa && !!(b.whatsapp || b.phone) },
     pages,
   }), input.baseDoc || cinematic ? undefined : preset.palette));
-  return cinematic ? applyCinematicTheme(built) : built;
+  return cinematic ? applyCinematicTheme(built, input.cinematicAmbiance ?? "dark") : built;
 }
