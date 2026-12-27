@@ -36,7 +36,7 @@ export const SECTION_VARIANTS: Record<SectionType, string[]> = {
   text: ["default", "narrow"],
   custom: ["default"],
   product3d: [...MODELS_3D],
-  immersivemenu: ["spin"],
+  immersivemenu: ["spin", "scene"],
 };
 
 export const SECTION_LABELS: Record<SectionType, string> = {

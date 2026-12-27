@@ -377,17 +377,49 @@ const product3d: Renderer = (c, p, v, sec) => {
   });
 };
 
-const immersivemenu: Renderer = (c, p) => {
+const SCENE_PAL = [
+  { pc: "#c0241c", pa: "#ffd24a", ptx: "#fff6e9", pwc: "rgba(255,255,255,.09)" },
+  { pc: "#e7dbc2", pa: "#b5341f", ptx: "#2a2016", pwc: "rgba(0,0,0,.07)" },
+  { pc: "#1f6b4a", pa: "#ffe08a", ptx: "#f2fff4", pwc: "rgba(255,255,255,.1)" },
+  { pc: "#d2691e", pa: "#fff1c9", ptx: "#fff8ec", pwc: "rgba(255,255,255,.1)" },
+  { pc: "#8a1a14", pa: "#ffcf3f", ptx: "#ffeede", pwc: "rgba(255,255,255,.08)" },
+  { pc: "#15314d", pa: "#8fd0ff", ptx: "#eaf4ff", pwc: "rgba(255,255,255,.09)" },
+];
+const bigWord = (name: unknown) => {
+  const w = s(name).split(/[\s&,]+/).filter(Boolean)[0] || s(name);
+  return w.length > 11 ? w.slice(0, 11) : w;
+};
+const ORDER_DRAWER = `<div class="imenu-order" data-imenu-order hidden><div class="imenu-order-c"><div class="imenu-order-h">Votre commande</div><ul class="imenu-order-list"></ul><div class="imenu-order-f"><span>Total</span><b class="imenu-total"></b></div><button type="button" class="btn btn-primary imenu-confirm">Confirmer — retrait sur place</button><p class="imenu-done" hidden>Commande confirmée — à retirer sur place. (démonstration)</p></div></div>`;
+
+const immersivemenu: Renderer = (c, p, v) => {
   const dishes = arr(p.dishes);
-  const head = (s(p.title) || s(p.eyebrow) || s(p.subtitle)) ? `<div class="wrap imenu-head">${c.head(p)}</div>` : "";
   const label = s(p.orderLabel) || "Ajouter à la commande";
+  const floats = ["🌿", "🍅", "🧀", "🌶️", "🫒", "🌿"];
+
+  if (v === "scene") {
+    const scenes = (dishes.length ? dishes : [{} as R]).map((d, i) => {
+      const t = SCENE_PAL[i % SCENE_PAL.length];
+      const img = c.img(d.image, d.imageAlt || d.name, "pscene-img", "Photo du plat (pizza détourée sur fond transparent de préférence)", "");
+      const chips = arr<string>(d.tags).slice(0, 3).map((x) => `<span>${esc(x)}</span>`).join("");
+      return `<section class="pscene" data-pscene data-i="${i}" style="--pc:${t.pc};--pa:${t.pa};--ptx:${t.ptx};--pwc:${t.pwc}">
+<div class="pscene-word" aria-hidden="true">${esc(bigWord(d.name))}</div>
+<div class="pscene-ix">${String(i + 1).padStart(2, "0")}${s(p.eyebrow) ? ` · ${esc(p.eyebrow)}` : ""}</div>
+<div class="pscene-pie">${img}</div>
+<div class="pscene-float" aria-hidden="true">${floats.map((f) => `<span>${f}</span>`).join("")}</div>
+<div class="pscene-info"><span class="pscene-cat">Spécialité n°${String(i + 1).padStart(2, "0")}</span><h3>${esc(d.name)}</h3>${s(d.description) ? `<p>${txt(d.description)}</p>` : ""}${chips ? `<div class="pscene-chips">${chips}</div>` : ""}<div class="pscene-row">${s(d.price) ? `<b class="pscene-price">${esc(d.price)}</b>` : ""}<button type="button" class="btn btn-primary imenu-add" data-name="${esc(d.name)}" data-price="${esc(d.price)}">${esc(label)}</button></div></div>
+</section>`;
+    }).join("");
+    return `<div class="pscenes" data-imenu${c.f("dishes")}>${scenes}</div>${ORDER_DRAWER}`;
+  }
+
+  const head = (s(p.title) || s(p.eyebrow) || s(p.subtitle)) ? `<div class="wrap imenu-head">${c.head(p)}</div>` : "";
   const plate = dishes.length
     ? dishes.map((d, i) => c.img(d.image, d.imageAlt || d.name, `imenu-dish${i === 0 ? " is-on" : ""}`, "Photo du plat", "")).join("")
     : c.img("", "", "imenu-dish is-on", "Photo du plat", "");
   const items = dishes.map((d, i) => `<article class="imenu-item"${i === 0 ? ' data-active="1"' : ""} data-i="${i}"><span class="imenu-n">${String(i + 1).padStart(2, "0")}</span><h3>${esc(d.name)}</h3>${s(d.description) ? `<p>${txt(d.description)}</p>` : ""}<div class="imenu-row">${s(d.price) ? `<b class="imenu-price">${esc(d.price)}</b>` : "<span></span>"}<button type="button" class="btn btn-primary btn-sm imenu-add" data-name="${esc(d.name)}" data-price="${esc(d.price)}">${esc(label)}</button></div></article>`).join("");
   const note = s(p.note) ? `<p class="note imenu-note"${c.f("note")}>${txt(p.note)}</p>` : "";
   return `${head}<div class="wrap"><div class="imenu" data-imenu><div class="imenu-stage"><div class="imenu-plate">${plate}</div></div><div class="imenu-list"${c.f("dishes")}>${items}</div></div>${note}</div>
-<div class="imenu-order" data-imenu-order hidden><div class="imenu-order-c"><div class="imenu-order-h">Votre commande</div><ul class="imenu-order-list"></ul><div class="imenu-order-f"><span>Total</span><b class="imenu-total"></b></div><button type="button" class="btn btn-primary imenu-confirm">Confirmer — retrait sur place</button><p class="imenu-done" hidden>Commande confirmée — à retirer sur place. (démonstration)</p></div></div>`;
+${ORDER_DRAWER}`;
 };
 
 const RENDERERS: Record<string, Renderer> = { hero, about, services, pricing, menu, gallery, showcase, features, stats, testimonials, team, hours, contact, cta, faq, booking, quote, zone, compare, image, text, custom, product3d, immersivemenu };
@@ -645,7 +677,34 @@ figcaption{font-size:.88rem;color:var(--muted);margin-top:8px}.masonry{columns:3
 .imenu-done{margin:10px 0 0;font-size:.85rem;color:var(--accent);text-align:center}
 .imenu-note{text-align:center;margin-top:24px}
 @media (max-width:700px){.imenu{display:block}.imenu-stage{position:sticky;top:0;height:44vh}.imenu-plate{width:min(68%,320px)}.imenu-list{margin-top:-4vh}.imenu-item{min-height:82vh;padding:0 2px}.imenu-item:last-child{min-height:82vh}}
-@media (prefers-reduced-motion:reduce){.imenu-dish{animation:none}}`;
+@media (prefers-reduced-motion:reduce){.imenu-dish{animation:none}}
+.pscenes{position:relative}
+.pscene{position:relative;width:100vw;margin-left:calc(50% - 50vw);min-height:100vh;display:grid;place-items:center;overflow:hidden;background:var(--pc);color:var(--ptx)}
+.pscene-word{position:absolute;top:50%;left:50%;transform:translate(-50%,-56%);font-family:var(--fh);font-weight:800;font-size:clamp(4rem,22vw,19rem);letter-spacing:-.03em;color:var(--pwc);white-space:nowrap;line-height:.8;z-index:0;text-transform:uppercase;pointer-events:none;user-select:none}
+.pscene-ix{position:absolute;top:clamp(84px,13vh,150px);left:clamp(16px,6vw,90px);font-family:var(--fh);font-weight:700;font-size:clamp(.85rem,1.2vw,1.1rem);color:var(--pa);letter-spacing:.22em;z-index:3;text-transform:uppercase}
+.pscene-pie{position:relative;z-index:1;width:min(76vw,600px);aspect-ratio:1;filter:drop-shadow(0 50px 70px rgba(0,0,0,.45));transform:scale(.82) rotate(-8deg);opacity:0;transition:transform 1s cubic-bezier(.2,.7,.2,1),opacity .8s ease}
+.pscene.is-in .pscene-pie{transform:none;opacity:1}
+.pscene-img{width:100%;height:100%;object-fit:contain;border-radius:50%;animation:imenu-spin 42s linear infinite}
+.pscene-info{position:absolute;z-index:3;right:clamp(16px,6vw,90px);bottom:clamp(60px,12vh,120px);max-width:min(90vw,430px);text-align:right}
+.pscene-cat{font-family:var(--fh);font-weight:700;letter-spacing:.2em;font-size:.72rem;text-transform:uppercase;color:var(--pa)}
+.pscene-info h3{font-family:var(--fh);font-weight:800;font-size:clamp(1.7rem,3.1vw,2.7rem);margin:.25em 0 .3em;text-transform:uppercase;letter-spacing:-.01em;line-height:1}
+.pscene-info p{font-size:1rem;opacity:.86;margin:0 0 1rem;line-height:1.45}
+.pscene-chips{display:flex;gap:7px;flex-wrap:wrap;justify-content:flex-end;margin-bottom:1rem}
+.pscene-chips span{border:1px solid color-mix(in srgb,var(--ptx) 40%,transparent);border-radius:999px;padding:3px 11px;font-size:.78rem}
+.pscene-row{display:flex;align-items:center;gap:16px;justify-content:flex-end}
+.pscene-price{font-family:var(--fh);font-size:1.5rem;font-weight:800}
+.pscene .imenu-add{background:var(--pa);color:#1a1205;border:0}
+.pscene-float{position:absolute;inset:0;z-index:2;pointer-events:none}
+.pscene-float span{position:absolute;font-size:clamp(1.4rem,3vw,2.6rem);animation:pfloat 7s ease-in-out infinite;opacity:.92;filter:drop-shadow(0 6px 10px rgba(0,0,0,.3))}
+.pscene-float span:nth-child(1){left:8%;top:22%;animation-delay:0s}
+.pscene-float span:nth-child(2){right:12%;top:15%;animation-delay:.8s}
+.pscene-float span:nth-child(3){left:13%;bottom:19%;animation-delay:1.6s}
+.pscene-float span:nth-child(4){right:9%;bottom:27%;animation-delay:2.2s}
+.pscene-float span:nth-child(5){left:47%;top:9%;animation-delay:1.1s}
+.pscene-float span:nth-child(6){right:42%;bottom:11%;animation-delay:.4s}
+@keyframes pfloat{0%,100%{transform:translateY(0) rotate(0)}50%{transform:translateY(-22px) rotate(12deg)}}
+@media (max-width:700px){.pscene-info{right:16px;left:16px;bottom:9vh;text-align:center;max-width:none}.pscene-row,.pscene-chips{justify-content:center}.pscene-word{font-size:clamp(3.4rem,26vw,10rem)}.pscene-ix{left:16px;top:84px}}
+@media (prefers-reduced-motion:reduce){.pscene-img{animation:none}.pscene-pie{transition:none;opacity:1;transform:none}.pscene-float span{animation:none}}`;
 
 const STYLE_CSS: Record<string, string> = {
   editorial: `:root{--hw:500;--hls:-0.025em}h1{font-weight:400}.eyebrow{color:var(--muted)}.sec+.sec:not([class*=tone-]){border-top:1px solid var(--border)}.card{background:transparent}.site-h{background:var(--bg)}`,
@@ -682,7 +741,7 @@ d.querySelectorAll('[data-showcase]').forEach(function(sc){var img=sc.querySelec
 function apply(i){steps.forEach(function(st,j){if(j===i){st.setAttribute('data-active','1')}else{st.removeAttribute('data-active')}});var f=focusFor(steps[i],i);img.style.transformOrigin=f[0]+'% '+f[1]+'%';img.style.transform='scale('+f[2]+')'}
 if('IntersectionObserver' in window){var so=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){var i=steps.indexOf(e.target);if(i>-1){apply(i)}}})},{rootMargin:'-45% 0px -45% 0px',threshold:0});steps.forEach(function(st){so.observe(st)})}apply(0)});
 d.querySelectorAll('[data-imenu]').forEach(function(mn){var dishes=[].slice.call(mn.querySelectorAll('.imenu-dish')),items=[].slice.call(mn.querySelectorAll('.imenu-item'));function act(i){items.forEach(function(it,j){if(j===i){it.setAttribute('data-active','1')}else{it.removeAttribute('data-active')}});dishes.forEach(function(ds,j){ds.classList.toggle('is-on',j===i)})}
-if('IntersectionObserver' in window&&items.length){var mo=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){var i=items.indexOf(e.target);if(i>-1){act(i)}}})},{rootMargin:'-45% 0px -45% 0px',threshold:0});items.forEach(function(it){mo.observe(it)})}act(0);
+if('IntersectionObserver' in window&&items.length){var mo=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){var i=items.indexOf(e.target);if(i>-1){act(i)}}})},{rootMargin:'-45% 0px -45% 0px',threshold:0});items.forEach(function(it){mo.observe(it)})}act(0);var scn=[].slice.call(mn.querySelectorAll('.pscene'));if(scn.length&&'IntersectionObserver' in window){var so=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){e.target.classList.add('is-in')}})},{threshold:.2});scn.forEach(function(x){so.observe(x)})}else{scn.forEach(function(x){x.classList.add('is-in')})}
 var order={},drawer=mn.parentNode.querySelector('[data-imenu-order]')||d.querySelector('[data-imenu-order]'),cur='\u20ac';
 function num(x){x=(x||'').replace(/[^0-9,.]/g,'').replace(',','.');var n=parseFloat(x);return isFinite(n)?n:0}
 function sym(x){var m=(x||'').match(/[\u20ac$\u00a3]/);return m?m[0]:'\u20ac'}

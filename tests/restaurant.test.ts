@@ -41,11 +41,18 @@ describe("restaurant immersif", () => {
     expect(doc.pages[0].sections.some((s) => s.type === "menu")).toBe(false);
   });
 
-  it("rend le plat central, les boutons de commande et le panier", () => {
+  it("utilise le mode 'scène' (PIZZA MANIA) par défaut", () => {
+    const doc = restoDoc();
+    const sec = doc.pages[0].sections.find((s) => s.type === "immersivemenu");
+    expect(sec!.variant).toBe("scene");
+  });
+
+  it("rend les scènes plein écran, le mot géant, les boutons et le panier", () => {
     const doc = restoDoc();
     const html = renderPage(doc, doc.pages[0].id, { mode: "preview", pageHref: (s) => `#${s}` });
     expect(html).toContain("data-imenu");
-    expect(html).toContain("imenu-dish");
+    expect(html).toContain("pscene");
+    expect(html).toContain("pscene-word");
     expect(html).toContain("imenu-add");
     expect(html).toContain("Ajouter à la commande");
     expect(html).toContain("data-imenu-order");

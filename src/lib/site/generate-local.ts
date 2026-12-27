@@ -176,7 +176,7 @@ export function applyRestaurantImmersif(doc: SiteDoc, ambiance: CinematicAmbianc
 
   let id = "imenu";
   while (home.sections.some((s) => s.id === id)) id += "x";
-  const sec: Section = { id, type: "immersivemenu", variant: "spin", props: { eyebrow: S(hero?.props.eyebrow), title: "La carte", subtitle: "Faites défiler : chaque plat prend le devant.", dishes, orderLabel: "Ajouter à la commande", note: "Commande de démonstration : aucun paiement n'est encaissé." } };
+  const sec: Section = { id, type: "immersivemenu", variant: "scene", props: { eyebrow: S(hero?.props.eyebrow), title: "La carte", subtitle: "Faites défiler : chaque plat prend le devant.", dishes, orderLabel: "Ajouter à la commande", note: "Commande de démonstration : aucun paiement n'est encaissé." } };
   const keep = secs.filter((s) => s !== hero && s.type !== "menu" && s.type !== "showcase");
   const sections = [hero, sec, ...keep].filter(Boolean) as Section[];
   const withSec: SiteDoc = { ...doc, pages: doc.pages.map((p, j) => (j === i ? { ...p, sections } : p)) };
