@@ -393,3 +393,58 @@ export async function writeTextWithAI(prompt: string): Promise<string> {
   });
   return text.trim();
 }
+
+/* ------------------------------------------------------ décorateur intérieur */
+
+const DecorResponse = z.object({
+  roomType: z.string().default("Pièce"),
+  current: z.string().default(""),
+  concepts: z.array(z.object({
+    name: z.string(),
+    summary: z.string().default(""),
+    palette: z.array(z.object({ hex: z.string(), name: z.string().default("") })).default([]),
+    materials: z.array(z.string()).default([]),
+    keyChanges: z.array(z.string()).default([]),
+    furniture: z.array(z.string()).default([]),
+    budget: z.string().default(""),
+    stockQuery: z.string().default(""),
+  })).min(1),
+});
+export type DecorIdeas = z.infer<typeof DecorResponse>;
+export type DecorImage = { mediaType: string; data: string };
+
+const decorSystem = () => `Tu es architecte d'intérieur et décorateur professionnel. On te montre une ou plusieurs photos d'une pièce réelle. Observe précisément ce qui est VISIBLE sur les photos (volume, lumière, sol, murs, menuiseries, mobilier existant, style actuel, défauts). Puis propose une rénovation / redécoration réaliste et inspirante.
+
+Règles :
+- Base-toi uniquement sur ce que montrent les photos et le contexte fourni ; n'invente pas d'éléments qu'on ne peut pas déduire.
+- Propose EXACTEMENT 3 concepts distincts (styles différents), chacun cohérent et réalisable.
+- Reste réaliste sur les budgets (fourchettes en euros) pour un particulier.
+- Palettes : 4 à 5 couleurs par concept, en hexadécimal, avec un nom simple en français.
+- "keyChanges" : 4 à 6 changements concrets et actionnables (peinture, sol, mobilier, éclairage, textiles…).
+- "stockQuery" : 3 à 5 mots-clés EN ANGLAIS décrivant le rendu du concept, pour rechercher des photos d'inspiration (ex : "scandinavian living room warm wood").
+- Écris en français clair, concret, sans jargon inutile.
+
+Réponds UNIQUEMENT avec un JSON de la forme :
+{"roomType":"…","current":"…","concepts":[{"name":"…","summary":"…","palette":[{"hex":"#RRGGBB","name":"…"}],"materials":["…"],"keyChanges":["…"],"furniture":["…"],"budget":"… €","stockQuery":"…"}]}`;
+
+export async function decorateInterior(images: DecorImage[], ctx: { roomType?: string; budget?: string; style?: string; notes?: string }): Promise<DecorIdeas> {
+  if (!images.length) throw new AIError("Ajoutez au moins une photo de la pièce.", "INVALID_OUTPUT");
+  const ctxLines = [
+    ctx.roomType ? `Type de pièce : ${ctx.roomType}` : "",
+    ctx.budget ? `Budget visé : ${ctx.budget}` : "",
+    ctx.style ? `Style souhaité : ${ctx.style}` : "",
+    ctx.notes ? `Précisions du client : ${ctx.notes}` : "",
+  ].filter(Boolean).join("\n") || "(aucune précision fournie)";
+  const content: Anthropic.Beta.Messages.BetaMessageParam["content"] = [
+    ...images.map((im) => ({ type: "image" as const, source: { type: "base64" as const, media_type: im.mediaType as "image/jpeg" | "image/png" | "image/webp" | "image/gif", data: im.data } })),
+    { type: "text" as const, text: `Voici la/les photo(s) de la pièce.\n\nContexte :\n${ctxLines}\n\nPropose la rénovation au format JSON demandé.` },
+  ];
+  let text = await callClaude({ system: decorSystem(), messages: [{ role: "user", content }], effort: "high", maxTokens: 12000 });
+  let parsed = DecorResponse.safeParse(extractJson(text));
+  if (!parsed.success) {
+    text = await callClaude({ system: decorSystem(), messages: [{ role: "user", content }], effort: "medium", maxTokens: 12000 });
+    parsed = DecorResponse.safeParse(extractJson(text));
+  }
+  if (!parsed.success) throw new AIError("La réponse de l'IA était illisible. Réessayez.", "INVALID_OUTPUT");
+  return { ...parsed.data, concepts: parsed.data.concepts.slice(0, 3) };
+}

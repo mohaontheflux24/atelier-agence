@@ -3,7 +3,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
-  LayoutDashboard, Plus, FolderKanban, Users, Wand2, LayoutTemplate, Package, Puzzle, FileText, Search, Nfc, Globe, Wrench, Receipt, Settings, LogOut, Menu, X,
+  LayoutDashboard, Plus, FolderKanban, Users, Wand2, LayoutTemplate, Package, Puzzle, FileText, Search, Nfc, Globe, Wrench, Receipt, Settings, LogOut, Menu, X, Sofa,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { logout } from "@/app/actions/auth";
@@ -20,6 +20,7 @@ const NAV: { group?: string; items: { href: string; label: string; icon: typeof 
     { href: "/clients", label: "Clients", icon: Users },
     { href: "/createur", label: "Créateur de sites", icon: Wand2 },
     { href: "/templates", label: "Templates", icon: LayoutTemplate },
+    { href: "/decorateur", label: "Décorateur intérieur", icon: Sofa },
   ] },
   { group: "Commercial", items: [
     { href: "/packs", label: "Packs & tarifs", icon: Package },
