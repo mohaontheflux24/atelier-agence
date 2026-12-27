@@ -1,5 +1,6 @@
 import type { Page, Section, SiteDoc, Theme } from "./schema";
 import { icon } from "./icons";
+import { product3dHtml, PRODUCT3D_CSS, PRODUCT3D_SCRIPT } from "./product3d-render";
 
 /**
  * Moteur de rendu : SiteDoc -> HTML statique autonome (CSS + JS inline).
@@ -362,10 +363,24 @@ const text: Renderer = (c, p, v) => `<div class="wrap ${v === "narrow" ? "narrow
 
 const custom: Renderer = (c, p) => `<div${c.f("html")}>${s(p.html)}</div>`;
 
-const RENDERERS: Record<string, Renderer> = { hero, about, services, pricing, menu, gallery, showcase, features, stats, testimonials, team, hours, contact, cta, faq, booking, quote, zone, compare, image, text, custom };
+const product3d: Renderer = (c, p, v, sec) => {
+  const t = c.doc.theme.colors, m = c.doc.meta, wa = m.whatsapp || m.phone;
+  const tones: Record<string, string> = { surface: t.surface, primary: t.primary, dark: t.text };
+  return product3dHtml(p, v, {
+    brand: m.businessName,
+    background: sec.bg || tones[sec.tone ?? ""] || t.bg,
+    first: c.page.sections.find((x) => !x.hidden)?.id === sec.id,
+    id: sec.id,
+    whatsapp: wa ? waHref(wa) : "",
+    field: (n) => c.f(n),
+    form: (k, f, l) => c.form(k, f, l),
+  });
+};
+
+const RENDERERS: Record<string, Renderer> = { hero, about, services, pricing, menu, gallery, showcase, features, stats, testimonials, team, hours, contact, cta, faq, booking, quote, zone, compare, image, text, custom, product3d };
 
 /** Luminance perçue d'une couleur hex (#rgb ou #rrggbb), entre 0 (noir) et 1 (blanc). */
-function luminance(hex: string): number {
+export function luminance(hex: string): number {
   let h = hex.replace("#", "").trim();
   if (h.length === 3) h = h.split("").map((x) => x + x).join("");
   if (h.length < 6) return 1;
@@ -626,10 +641,10 @@ if('IntersectionObserver' in window){var so=new IntersectionObserver(function(es
 d.querySelectorAll('form[data-form]').forEach(function(f){if(f.method.toLowerCase()!=='post')return;f.addEventListener('submit',function(e){e.preventDefault();var m=f.querySelector('.form-msg'),btn=f.querySelector('button[type=submit]');btn.disabled=true;var data={};new FormData(f).forEach(function(v,k){data[k]=v});fetch(f.action,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}).then(function(r){if(!r.ok)throw 0;f.reset();m.textContent='Merci ! Votre demande a bien été envoyée. Nous vous recontactons rapidement.';m.hidden=false}).catch(function(){m.textContent="L'envoi a échoué. Vous pouvez nous appeler directement.";m.hidden=false}).finally(function(){btn.disabled=false})})})})();`;
 
 const EDITOR_CSS = `[data-section-id]{outline:2px solid transparent;outline-offset:-2px;transition:outline-color .15s;cursor:pointer}[data-section-id]:hover{outline-color:rgba(59,130,246,.55)}[data-section-id].is-selected{outline-color:#2563eb}[data-section-id][data-hidden]{opacity:.35}
-[data-field]:hover{box-shadow:0 0 0 1px rgba(37,99,235,.5);border-radius:2px}.reveal{opacity:1!important;transform:none!important}`;
+[data-field]:hover{box-shadow:0 0 0 1px rgba(37,99,235,.5);border-radius:2px}.reveal{opacity:1!important;transform:none!important}.p3-ch{pointer-events:auto!important}`;
 
 const EDITOR_JS = `(function(){var sel=null;function mark(id){document.querySelectorAll('.is-selected').forEach(function(e){e.classList.remove('is-selected')});if(!id)return;var el=document.querySelector('[data-section-id="'+id+'"]');if(el){el.classList.add('is-selected')}return el}
-document.addEventListener('click',function(e){var a=e.target.closest('a');var f=e.target.closest('[data-field]');var s=e.target.closest('[data-section-id]');if(a||e.target.closest('button,summary,input,select,textarea'))e.preventDefault();if(a&&a.getAttribute('data-page')!==null){parent.postMessage({type:'page',slug:a.getAttribute('data-page')},'*');return}if(s){e.preventDefault();sel=s.getAttribute('data-section-id');mark(sel);parent.postMessage({type:'select',sectionId:sel,field:f?f.getAttribute('data-field'):null},'*')}},true);
+document.addEventListener('click',function(e){var a=e.target.closest('a');var f=e.target.closest('[data-field]');var s=e.target.closest('[data-section-id]');if(e.target.closest('.p3-sw,.p3-pt,.p3-card button'))return;if(a||e.target.closest('button,summary,input,select,textarea'))e.preventDefault();if(a&&a.getAttribute('data-page')!==null){parent.postMessage({type:'page',slug:a.getAttribute('data-page')},'*');return}if(s){e.preventDefault();sel=s.getAttribute('data-section-id');mark(sel);parent.postMessage({type:'select',sectionId:sel,field:f?f.getAttribute('data-field'):null},'*')}},true);
 window.addEventListener('message',function(e){var m=e.data||{};if(m.type==='select'){var el=mark(m.sectionId);if(el&&m.scroll)el.scrollIntoView({behavior:'smooth',block:'start'})}});
 document.querySelectorAll('form').forEach(function(f){f.addEventListener('submit',function(e){e.preventDefault()})})})();`;
 
@@ -649,6 +664,7 @@ export function renderPage(doc: SiteDoc, pageId: string | null, o: RenderOptions
   const ogUrl = og && o.assetUrl ? o.assetUrl(og) : og;
   const body = page.sections.map((sec) => renderSection(c, sec)).join("\n");
   const editor = o.mode === "editor";
+  const has3d = body.includes("data-p3d>");
   let html = `<!doctype html><html lang="${esc(doc.meta.lang || "fr")}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light only">
 <title>${esc(title)}</title>${desc ? `<meta name="description" content="${esc(desc)}">` : ""}
 ${page.seo.noindex || o.mode === "preview" ? '<meta name="robots" content="noindex,nofollow">' : ""}
@@ -656,8 +672,8 @@ ${canonical ? `<link rel="canonical" href="${esc(canonical)}">` : ""}
 <meta property="og:type" content="website"><meta property="og:title" content="${esc(title)}">${desc ? `<meta property="og:description" content="${esc(desc)}">` : ""}${ogUrl && /^https?:/.test(ogUrl) ? `<meta property="og:image" content="${esc(ogUrl)}">` : ""}${canonical ? `<meta property="og:url" content="${esc(canonical)}">` : ""}
 <meta name="theme-color" content="${esc(doc.theme.colors.primary)}">
 ${doc.meta.favicon ? `<link rel="icon" href="${esc(o.assetUrl ? o.assetUrl(doc.meta.favicon) : doc.meta.favicon)}">` : ""}
-${fontsLink(doc.theme)}<style>${themeCss(doc.theme)}${editor ? EDITOR_CSS : ""}</style>${jsonLd(c)}</head>
-<body>${header(c)}<main>${body}</main>${footer(c)}${floating(c)}<script>${editor ? EDITOR_JS : SITE_JS}</script>${o.mode === "export" && o.track ? trackJs(o.track) : ""}</body></html>`;
+${fontsLink(doc.theme)}<style>${themeCss(doc.theme)}${has3d ? PRODUCT3D_CSS : ""}${editor ? EDITOR_CSS : ""}</style>${jsonLd(c)}</head>
+<body>${header(c)}<main>${body}</main>${footer(c)}${floating(c)}<script>${editor ? EDITOR_JS : SITE_JS}</script>${o.mode === "export" && o.track ? trackJs(o.track) : ""}${has3d ? PRODUCT3D_SCRIPT : ""}</body></html>`;
   if (editor) {
     // Les liens internes sont interceptés : on marque les liens de page
     for (const p of doc.pages) {

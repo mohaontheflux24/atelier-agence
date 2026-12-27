@@ -1,6 +1,7 @@
 import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
+import { TARGETS } from "../site/product3d";
 import { SECTION_TYPES, SECTION_VARIANTS, STYLES, safeParseSiteDoc, type SiteDoc } from "../site/schema";
 import { applyOps, fixAnchors, OpSchema, outline, type Op } from "../site/patch";
 import { findPreset, FONT_CHOICES, PRESETS } from "../site/presets";
@@ -98,6 +99,7 @@ const PROPS_REFERENCE = `Props par type de section (toutes facultatives sauf men
 - compare : eyebrow, title, intro, items[{before (url image AVANT), after (url image APRÈS), label}]  — COMPARATEUR avant/après avec un curseur glissant (idéal pour une galerie de transformations). N'utilise que des URLs d'images fournies.
 - image : image (url), alt, caption, variant ("wide" = pleine largeur du contenu, "full" = bord à bord)  — une GRANDE image seule, affichée en entier.
 - text : title, body
+- product3d : eyebrow, title, subtitle, detailTitle, detailText, insideTitle, insideText, layers[string] (noms des couches de la vue éclatée, garder leur ordre et leur nombre), configTitle, materials[{name, color (hex), finish ("boucle"|"lin"|"velours"|"cuir", canapé seulement), price (vide si non fourni)}], points[{target, title, text}], showForm, showWhatsapp, formTitle, formText — PRODUIT 3D INTERACTIF animé au défilement, avec choix de finition, points à toucher et demande de devis. La variante est le modèle 3D (canape, montre, flacon). target : ${Object.entries(TARGETS).map(([m, t]) => `${m}=${Object.keys(t).join("|")}`).join(" ; ")}. À n'utiliser que si on le demande ou si le client vend ce type de produit. N'invente ni matière, ni prix.
 - custom : html (HTML autonome, styles inline, pour un besoin vraiment spécifique)
 Champ commun facultatif : anchor (ancre de la section). Liens : "#ancre", "page:slug" (autre page), "tel:" (téléphone du site), "whatsapp:", ou URL https.
 Icônes disponibles : ${ICON_NAMES.join(", ")}.

@@ -2,6 +2,7 @@
 import { ArrowDown, ArrowUp, ImageIcon, Plus, Trash2, ChevronRight } from "lucide-react";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
+import { FINISHES, MODELS_3D, MODEL_3D_LABELS, TARGETS } from "@/lib/site/product3d";
 import { ICON_NAMES } from "@/lib/site/icons";
 
 type V = unknown;
@@ -15,11 +16,13 @@ const LABELS: Record<string, string> = {
   members: "Membres", showForm: "Afficher le formulaire", showMap: "Afficher la carte", formTitle: "Titre du formulaire", q: "Question", a: "Réponse", externalUrl: "Lien de réservation externe",
   buttonLabel: "Libellé du bouton", services: "Prestations proposées (une par ligne)", cities: "Villes (une par ligne)", html: "HTML", anchor: "Ancre", signature: "Signature",
   before: "Photo AVANT", after: "Photo APRÈS", imageFit: "Cadrage image (cover/contain)", imageTop: "Photo au-dessus du texte", showContact: "Afficher le contact",
+  detailTitle: "Gros plan : titre", detailText: "Gros plan : texte", insideTitle: "Vue éclatée : titre", insideText: "Vue éclatée : texte", layers: "Couches de la vue éclatée (une par ligne, garder l'ordre)",
+  configTitle: "Titre du choix", materials: "Finitions au choix", color: "Couleur", finish: "Matière", points: "Points à toucher", target: "Emplacement sur le produit", showWhatsapp: "Bouton WhatsApp", formText: "Texte du formulaire",
 };
-const LONG = new Set(["text", "body", "description", "subtitle", "intro", "a", "quote", "html", "note"]);
+const LONG = new Set(["text", "body", "description", "subtitle", "intro", "a", "quote", "html", "note", "detailText", "insideText", "formText"]);
 const IMAGE = new Set(["image", "src", "logo", "favicon", "ogImage", "before", "after"]);
 /** Clés dont un tableau est une simple liste de textes (sinon = liste d'éléments : images, items…). */
-const STRING_ARRAYS = new Set(["badges", "keywords", "cities", "services", "tags", "areaServed"]);
+const STRING_ARRAYS = new Set(["badges", "keywords", "cities", "services", "tags", "areaServed", "layers"]);
 
 function blankLike(v: V): V {
   if (typeof v === "string") return "";
@@ -65,6 +68,13 @@ function FieldFor({ k, v, path, onChange, onPickImage }: { k: string; v: V; path
     }
     if (k === "icon") {
       return <label className="block"><span className="label">{label}</span><select id={id} className="field h-8 text-[13px]" value={s} onChange={(e) => onChange(e.target.value)}><option value="">—</option>{ICON_NAMES.map((n) => <option key={n}>{n}</option>)}</select></label>;
+    }
+    if (k === "color" && /^#[0-9a-f]{6}$/i.test(s || "#cccccc")) {
+      return <label className="block"><span className="label">{label}</span><input id={id} type="color" className="h-9 w-full cursor-pointer rounded border border-line" value={s || "#cccccc"} onChange={(e) => onChange(e.target.value)} /></label>;
+    }
+    if (k === "finish" || k === "target") {
+      const groups = k === "finish" ? { "": FINISHES } : Object.fromEntries(MODELS_3D.map((m) => [MODEL_3D_LABELS[m], TARGETS[m]]));
+      return <label className="block"><span className="label">{label}</span><select id={id} className="field h-8 text-[13px]" value={s} onChange={(e) => onChange(e.target.value)}><option value="">Automatique</option>{Object.entries(groups).map(([g, o]) => <optgroup key={g} label={g || label}>{Object.entries(o).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</optgroup>)}</select></label>;
     }
     const long = LONG.has(k) || s.length > 70;
     return (

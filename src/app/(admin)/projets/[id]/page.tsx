@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Wand2, FileText, Trash2, ExternalLink, Plus, Check, X, Link2, Eye, ImagePlus, Search, Globe, Nfc, Download, Copy } from "lucide-react";
+import { Box, Wand2, FileText, Trash2, ExternalLink, Plus, Check, X, Link2, Eye, ImagePlus, Search, Globe, Nfc, Download, Copy } from "lucide-react";
 import { db } from "@/lib/db";
 import { PROJECT_STATUSES, projectStatus, quoteStatus, revisionKind, revisionStatus, REVISION_KINDS, siteType, SITE_TYPES, SECTORS, billingShort } from "@/lib/constants";
 import { PageHeader, Panel, KV, Notice, EmptyState } from "@/components/ui/page";
@@ -102,6 +102,7 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
                 <div className="flex flex-wrap gap-2">
                   <ActionButton size="md" variant="accent" action={generateSite.bind(null, p.id, "ai")} successMessage="Site généré"><Wand2 className="h-4 w-4" />Générer avec l&apos;IA</ActionButton>
                   <ActionButton size="md" action={generateSite.bind(null, p.id, "local")}>Générateur structuré (sans IA)</ActionButton>
+                  <ActionButton size="md" action={generateSite.bind(null, p.id, "local", undefined, "3d-light", undefined)} successMessage="Site généré (3D interactif)"><Box className="h-4 w-4" />3D interactif</ActionButton>
                   <LinkButton href={`/templates?project=${p.id}`}>Choisir un template</LinkButton>
                 </div>
               </Panel>
@@ -129,6 +130,7 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
                     <ActionButton size="sm" action={generateSite.bind(null, p.id, "local", undefined, "immersive")} confirm={{ title: "Régénérer en style immersif ?", body: "Reconstruit le site avec des sections immersives (effet de zoom au défilement). Ajoutez de belles photos au projet pour un meilleur rendu. L'ancienne version reste dans l'historique.", confirmLabel: "Régénérer en immersif" }} successMessage="Site régénéré (immersif)"><Wand2 className="h-3.5 w-3.5" />Immersif</ActionButton>
                     <ActionButton size="sm" action={generateSite.bind(null, p.id, "local", undefined, "cinematic")} confirm={{ title: "Régénérer en cinématique sombre ?", body: "Rendu sombre haut de gamme : hero plein écran, très grands titres, zoom au défilement. L'effet « site qui se vend cher ». Idéal avec de belles photos. L'ancienne version reste dans l'historique.", confirmLabel: "Régénérer (sombre)" }} successMessage="Site régénéré (cinématique sombre)"><Film className="h-3.5 w-3.5" />Cinématique sombre</ActionButton>
                     <ActionButton size="sm" action={generateSite.bind(null, p.id, "local", undefined, "cinematic-light")} confirm={{ title: "Régénérer en cinématique clair ?", body: "Même rendu premium (hero plein écran, grands titres, zoom au défilement) mais en ambiance claire : fond crème lumineux, épuré et élégant. L'ancienne version reste dans l'historique.", confirmLabel: "Régénérer (clair)" }} successMessage="Site régénéré (cinématique clair)"><Film className="h-3.5 w-3.5" />Cinématique clair</ActionButton>
+                    <ActionButton size="sm" action={generateSite.bind(null, p.id, "local", undefined, "3d-light", undefined)} confirm={{ title: "Régénérer en 3D interactif ?", body: "L'accueil s'ouvre sur un produit en 3D à personnaliser, avec points à toucher et demande de devis. Le modèle (canapé, montre ou flacon) suit le métier et se change dans l'éditeur. L'ancienne version reste dans l'historique.", confirmLabel: "Régénérer (3D)" }} successMessage="Site régénéré (3D interactif)"><Box className="h-3.5 w-3.5" />3D interactif</ActionButton>
                   </div>
                 </div>
               </Panel>
