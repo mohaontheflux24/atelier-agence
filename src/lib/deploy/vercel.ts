@@ -1,3 +1,6 @@
+import { readFile } from "fs/promises";
+import { join } from "path";
+import { ENGINE_3D } from "@/lib/site/product3d-render";
 import "server-only";
 import { readStored } from "../storage";
 import { renderSiteFiles } from "../site/render";
@@ -75,6 +78,9 @@ export async function buildDeploymentFiles(doc: SiteDoc, opts: { canonicalBase?:
       ]
     : renderSiteFiles(doc, common);
   for (const p of pages) files.push({ file: p.file, data: p.data, encoding: "utf-8" });
+  if (pages.some((p) => p.data.includes(`src="${ENGINE_3D}"`))) {
+    files.push({ file: ENGINE_3D.slice(1), data: await readFile(join(process.cwd(), "public", ENGINE_3D), "utf8"), encoding: "utf-8" });
+  }
   files.push({ file: "vercel.json", data: JSON.stringify({ cleanUrls: true, trailingSlash: true }), encoding: "utf-8" });
   return files;
 }

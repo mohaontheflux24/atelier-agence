@@ -7,6 +7,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { renderPage } from "@/lib/site/render";
+import { isModel3d, MODEL_3D_LABELS, switchModel3d } from "@/lib/site/product3d";
 import { defaultSection, newId, SECTION_LABELS, SECTION_TYPES, SECTION_VARIANTS, STYLES, type Section, type SiteDoc, type Page } from "@/lib/site/schema";
 import { FONT_CHOICES } from "@/lib/site/presets";
 import { fixAnchors } from "@/lib/site/patch";
@@ -411,7 +412,7 @@ export function SiteEditor({ kind, id, title, initialDoc, assets: initialAssets,
                 <button onClick={() => setSelected(null)} className="rounded-md p-1 text-mute hover:bg-hover" aria-label="Fermer"><X className="h-4 w-4" /></button>
               </div>
               <div className="mb-5 grid grid-cols-2 gap-2">
-                <label><span className="label">Variante</span><select className="field h-8 text-[12.5px]" value={section.variant ?? ""} onChange={(e) => updateSection(section.id, (s) => ({ ...s, variant: e.target.value }))}>{SECTION_VARIANTS[section.type].map((v) => <option key={v}>{v}</option>)}</select></label>
+                <label><span className="label">{section.type === "product3d" ? "Modèle 3D" : "Variante"}</span><select className="field h-8 text-[12.5px]" value={section.variant ?? ""} onChange={(e) => updateSection(section.id, (s) => ({ ...s, variant: e.target.value, props: s.type === "product3d" && isModel3d(e.target.value) ? switchModel3d(s.props, isModel3d(s.variant) ? s.variant : "canape", e.target.value) : s.props }))}>{SECTION_VARIANTS[section.type].map((v) => <option key={v} value={v}>{section.type === "product3d" && isModel3d(v) ? MODEL_3D_LABELS[v] : v}</option>)}</select></label>
                 <label><span className="label">Fond</span><select className="field h-8 text-[12.5px]" value={section.tone ?? "default"} onChange={(e) => updateSection(section.id, (s) => ({ ...s, tone: e.target.value as Section["tone"] }))}><option value="default">Par défaut</option><option value="surface">Surface</option><option value="primary">Couleur principale</option><option value="dark">Sombre</option></select></label>
               </div>
               <PropsEditor value={section.props} onPickImage={pickImage} onChange={(props) => updateSection(section.id, (s) => ({ ...s, props }))} />

@@ -1,7 +1,8 @@
 "use client";
 import { useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, ArrowRight, Check, ImagePlus, Loader2, Search, Sparkles, Wand2, LayoutTemplate, Clock, UserPlus, X, Link2, Film } from "lucide-react";
+import { Box, ArrowLeft, ArrowRight, Check, ImagePlus, Loader2, Search, Sparkles, Wand2, LayoutTemplate, Clock, UserPlus, X, Link2, Film } from "lucide-react";
+import { MODELS_3D, MODEL_3D_LABELS, type Model3d } from "@/lib/site/product3d";
 import { cn } from "@/lib/utils";
 import { SECTORS, SITE_TYPES } from "@/lib/constants";
 import { FEATURE_CHOICES, parseHoursText, parseServicesText } from "@/lib/brief";
@@ -64,7 +65,8 @@ export function ProjectWizard({ clients, packs, options, templates, vatRate, aiC
   // Mode de saisie des infos : l'agence remplit elle-même, ou on envoie un formulaire au client.
   const [infoMode, setInfoMode] = useState<"manual" | "client">("manual");
   const [templateId, setTemplateId] = useState(templates[0]?.id ?? "");
-  const [siteStyle, setSiteStyle] = useState<"classic" | "immersive" | "cinematic">("classic");
+  const [siteStyle, setSiteStyle] = useState<"classic" | "immersive" | "cinematic" | "3d">("classic");
+  const [model3d, setModel3d] = useState<Model3d | "">("");
   const [cineAmbiance, setCineAmbiance] = useState<"dark" | "light">("dark");
 
   const pack = packs.find((p) => p.id === packId) ?? null;
@@ -133,8 +135,8 @@ export function ProjectWizard({ clients, packs, options, templates, vatRate, aiC
       }
       if (gen === "none") { toast.success("Projet créé"); router.push(`/projets/${id}`); return; }
       setPhase(gen === "ai" ? "Génération du site par l'IA… (1 à 3 minutes)" : "Génération du site…");
-      const styleArg = siteStyle === "cinematic" ? (cineAmbiance === "light" ? "cinematic-light" : "cinematic") : siteStyle;
-      const g = await generateSite(id, gen, gen === "template" ? templateId : undefined, styleArg);
+      const styleArg = siteStyle === "cinematic" ? (cineAmbiance === "light" ? "cinematic-light" : "cinematic") : siteStyle === "3d" ? (cineAmbiance === "light" ? "3d-light" : "3d") : siteStyle;
+      const g = await generateSite(id, gen, gen === "template" ? templateId : undefined, styleArg, model3d || undefined);
       if (!g.ok) { toast.error(`Projet créé, mais génération impossible : ${g.message}`); router.push(`/projets/${id}`); return; }
       toast.success(g.message ?? "Site généré");
       router.push(`/createur/${id}`);
@@ -365,12 +367,15 @@ export function ProjectWizard({ clients, packs, options, templates, vatRate, aiC
                 {(gen === "ai" || gen === "local") && (
                   <div className="mt-5 border-t border-line-2 pt-4">
                     <div className="mb-2 text-[13px] font-medium">Style du site</div>
-                    <div className="grid gap-2.5 sm:grid-cols-3">
+                    <div className="grid gap-2.5 sm:grid-cols-2">
                       <Choice on={siteStyle === "classic"} onClick={() => setSiteStyle("classic")} icon={<Wand2 className="h-4 w-4" />} title="Classique" desc="Sections nettes et lisibles, mise en page professionnelle habituelle." />
                       <Choice on={siteStyle === "immersive"} onClick={() => setSiteStyle("immersive")} icon={<Sparkles className="h-4 w-4" />} title="Immersif (au défilement)" desc="Effets premium : en descendant, les images restent fixes et zooment sur chaque point fort. À accompagner de belles photos." />
                       <Choice on={siteStyle === "cinematic"} onClick={() => setSiteStyle("cinematic")} icon={<Film className="h-4 w-4" />} title="Cinématique premium" desc="Hero plein écran, très grands titres, zoom au défilement. L'effet « site qui se vend cher ». Idéal avec de belles photos." />
+                      <Choice on={siteStyle === "3d"} onClick={() => setSiteStyle("3d")} icon={<Box className="h-4 w-4" />} title="3D interactif" desc="Un produit en 3D qui s'ouvre au défilement : le visiteur choisit la finition, touche les détails et demande un devis.">
+                        {siteStyle === "3d" && <select className="field mt-3" aria-label="Modèle 3D" value={model3d} onChange={(e) => setModel3d(e.target.value as Model3d | "")} onClick={(e) => e.stopPropagation()}><option value="">Modèle selon le métier</option>{MODELS_3D.map((m) => <option key={m} value={m}>{MODEL_3D_LABELS[m]}</option>)}</select>}
+                      </Choice>
                     </div>
-                    {siteStyle === "cinematic" && (
+                    {(siteStyle === "cinematic" || siteStyle === "3d") && (
                       <div className="mt-2.5">
                         <div className="mb-1.5 text-[12px] font-medium text-ink-2">Ambiance</div>
                         <div className="grid gap-2.5 sm:grid-cols-2">

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { MODELS_3D, product3dDefaults } from "./product3d";
 
 /**
  * Document de site — source unique de vérité d'un site généré.
@@ -7,7 +8,7 @@ import { z } from "zod";
 
 export const SECTION_TYPES = [
   "hero", "about", "services", "pricing", "menu", "gallery", "showcase", "features", "stats", "testimonials",
-  "team", "hours", "contact", "cta", "faq", "booking", "quote", "zone", "compare", "image", "text", "custom",
+  "team", "hours", "contact", "cta", "faq", "booking", "quote", "zone", "compare", "image", "text", "custom", "product3d",
 ] as const;
 export type SectionType = (typeof SECTION_TYPES)[number];
 
@@ -34,13 +35,14 @@ export const SECTION_VARIANTS: Record<SectionType, string[]> = {
   image: ["wide", "full"],
   text: ["default", "narrow"],
   custom: ["default"],
+  product3d: [...MODELS_3D],
 };
 
 export const SECTION_LABELS: Record<SectionType, string> = {
   hero: "En-tête (hero)", about: "À propos", services: "Services", pricing: "Tarifs", menu: "Menu / carte",
   gallery: "Galerie", showcase: "Immersive (au défilement)", features: "Points forts", stats: "Chiffres clés", testimonials: "Avis clients", team: "Équipe",
   hours: "Horaires", contact: "Contact", cta: "Appel à l'action", faq: "FAQ", booking: "Réservation", compare: "Avant / Après (curseur)", image: "Grande image",
-  quote: "Demande de devis", zone: "Zone d'intervention", text: "Texte libre", custom: "HTML personnalisé",
+  quote: "Demande de devis", zone: "Zone d'intervention", text: "Texte libre", custom: "HTML personnalisé", product3d: "Produit 3D interactif",
 };
 
 export const STYLES = ["editorial", "bold", "minimal", "luxury", "industrial", "warm", "fresh", "playful", "cinematic"] as const;
@@ -166,6 +168,7 @@ export function defaultSection(type: SectionType): Section {
     image: { image: "", alt: "", caption: "" },
     text: { title: "", body: "" },
     custom: { html: "<div style=\"padding:48px;text-align:center\">Bloc HTML</div>" },
+    product3d: product3dDefaults("canape"),
   };
   return { id, type, variant: SECTION_VARIANTS[type][0], props: P[type] };
 }

@@ -14,6 +14,7 @@ import { ensureLegalPages } from "@/lib/site/legal";
 import { safeParseSiteDoc, type SiteDoc } from "@/lib/site/schema";
 import { aiStatus, editSiteWithAI, generateSiteWithAI, analyzeSeoWithAI, writeTextWithAI, reviewSiteWithAI, type ReviewIssue } from "@/lib/ai/claude";
 import { applyOps, type Op } from "@/lib/site/patch";
+import { applyProduct3d, isModel3d, modelForSector, type Model3d } from "@/lib/site/product3d";
 import { enforceReadableTheme } from "@/lib/site/colors";
 import { buildImagePrompt, getImageProvider, type ImageSize } from "@/lib/images/provider";
 
@@ -52,7 +53,7 @@ async function saveDoc(projectId: string, doc: SiteDoc, label: string, source: s
   return site;
 }
 
-export async function generateSite(projectId: string, mode: "ai" | "local" | "template", templateId?: string, style: "classic" | "immersive" | "cinematic" | "cinematic-light" = "classic"): Promise<ActionResult> {
+export async function generateSite(projectId: string, mode: "ai" | "local" | "template", templateId?: string, style: "classic" | "immersive" | "cinematic" | "cinematic-light" | "3d" | "3d-light" = "classic", model3d?: Model3d): Promise<ActionResult> {
   return run(async () => {
     await assertAdmin();
     let base: SiteDoc | null = null;
@@ -63,8 +64,9 @@ export async function generateSite(projectId: string, mode: "ai" | "local" | "te
       if (!parsed.success) return { ok: false, message: "Template invalide" };
       base = parsed.data;
     }
-    const cinematic = style === "cinematic" || style === "cinematic-light";
-    const ambiance: CinematicAmbiance = style === "cinematic-light" ? "light" : "dark";
+    const is3d = style === "3d" || style === "3d-light";
+    const cinematic = is3d || style === "cinematic" || style === "cinematic-light";
+    const ambiance: CinematicAmbiance = style === "cinematic-light" || style === "3d-light" ? "light" : "dark";
     const input = await generationInput(projectId, base, style === "immersive" || cinematic, cinematic, ambiance);
     const useAI = mode === "ai" || (mode === "template" && aiStatus().configured);
     if (mode === "ai" && !aiStatus().configured) return { ok: false, message: "IA non configurée : ajoutez ANTHROPIC_API_KEY." };
@@ -89,6 +91,7 @@ export async function generateSite(projectId: string, mode: "ai" | "local" | "te
     // Rendu « cinématique premium » : on force le thème sombre haut de gamme, quel que soit le
     // moteur (IA ou structuré). Idempotent si déjà appliqué côté générateur local.
     if (cinematic && !base) doc = applyCinematicTheme(doc, ambiance);
+    if (is3d) doc = applyProduct3d(doc, isModel3d(model3d) ? model3d : modelForSector(input.sector));
     if (!base) {
       const settings = await db.settings.findUnique({ where: { id: "default" } });
       doc = ensureLegalPages(doc, input.brief, {
