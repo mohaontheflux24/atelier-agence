@@ -1,7 +1,7 @@
 "use client";
 import { useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Box, ArrowLeft, ArrowRight, Check, ImagePlus, Loader2, Search, Sparkles, Wand2, LayoutTemplate, Clock, UserPlus, X, Link2, Film } from "lucide-react";
+import { Box, ArrowLeft, ArrowRight, Check, ImagePlus, Loader2, Search, Sparkles, Wand2, LayoutTemplate, Clock, UserPlus, X, Link2, Film, UtensilsCrossed } from "lucide-react";
 import { MODELS_3D, MODEL_3D_LABELS, type Model3d } from "@/lib/site/product3d";
 import { cn } from "@/lib/utils";
 import { SECTORS, SITE_TYPES } from "@/lib/constants";
@@ -65,7 +65,7 @@ export function ProjectWizard({ clients, packs, options, templates, vatRate, aiC
   // Mode de saisie des infos : l'agence remplit elle-même, ou on envoie un formulaire au client.
   const [infoMode, setInfoMode] = useState<"manual" | "client">("manual");
   const [templateId, setTemplateId] = useState(templates[0]?.id ?? "");
-  const [siteStyle, setSiteStyle] = useState<"classic" | "immersive" | "cinematic" | "3d">("classic");
+  const [siteStyle, setSiteStyle] = useState<"classic" | "immersive" | "cinematic" | "3d" | "restaurant">("classic");
   const [model3d, setModel3d] = useState<Model3d | "">("");
   const [cineAmbiance, setCineAmbiance] = useState<"dark" | "light">("dark");
 
@@ -374,6 +374,7 @@ export function ProjectWizard({ clients, packs, options, templates, vatRate, aiC
                       <Choice on={siteStyle === "3d"} onClick={() => setSiteStyle("3d")} icon={<Box className="h-4 w-4" />} title="3D interactif" desc="Un produit en 3D qui s'ouvre au défilement : le visiteur choisit la finition, touche les détails et demande un devis.">
                         {siteStyle === "3d" && <select className="field mt-3" aria-label="Modèle 3D" value={model3d} onChange={(e) => setModel3d(e.target.value as Model3d | "")} onClick={(e) => e.stopPropagation()}><option value="">Modèle selon le métier</option>{MODELS_3D.map((m) => <option key={m} value={m}>{MODEL_3D_LABELS[m]}</option>)}</select>}
                       </Choice>
+                      <Choice on={siteStyle === "restaurant"} onClick={() => setSiteStyle("restaurant")} icon={<UtensilsCrossed className="h-4 w-4" />} title="Restaurant immersif" desc="Un plat géant au centre qui tourne et change à chaque élément de la carte au défilement, avec bouton « Ajouter à la commande ». Thème sombre. Idéal avec de belles photos de plats." />
                     </div>
                     {(siteStyle === "cinematic" || siteStyle === "3d") && (
                       <div className="mt-2.5">

@@ -142,6 +142,47 @@ export function applyCinematicTheme(doc: SiteDoc, ambiance: CinematicAmbiance = 
   return enforceReadableTheme({ ...doc, theme, pages });
 }
 
+/**
+ * Transforme un site (restaurant / traiteur) en « Menu immersif » : un plat central
+ * qui tourne et change à chaque élément du menu au défilement, avec bouton « ajouter à
+ * la commande ». Réutilise les plats (section menu, sinon services) et les photos du site.
+ * Applique aussi le thème cinématique sombre.
+ */
+export function applyRestaurantImmersif(doc: SiteDoc, ambiance: CinematicAmbiance = "dark"): SiteDoc {
+  const A = (v: unknown): Record<string, unknown>[] => (Array.isArray(v) ? (v as Record<string, unknown>[]) : []);
+  const S = (v: unknown): string => (typeof v === "string" ? v : "");
+  const i = Math.max(0, doc.pages.findIndex((p) => p.slug === ""));
+  const home = doc.pages[i];
+  if (!home || home.sections.some((s) => s.type === "immersivemenu")) return applyCinematicTheme(doc, ambiance);
+  const secs = home.sections;
+
+  const menuSec = secs.find((s) => s.type === "menu");
+  const servicesSec = secs.find((s) => s.type === "services");
+  const raw: { name: string; description: string; price: string; image: string }[] = [];
+  if (menuSec) for (const cat of A(menuSec.props.categories)) for (const it of A(cat.items)) raw.push({ name: S(it.name), description: S(it.description), price: S(it.price), image: S(it.image) });
+  if (!raw.length && servicesSec) for (const it of A(servicesSec.props.items)) raw.push({ name: S(it.title) || S(it.name), description: S(it.description), price: S(it.price), image: S(it.image) });
+  const dishesSrc = raw.filter((x) => x.name).slice(0, 8);
+  if (!dishesSrc.length) return applyCinematicTheme(doc, ambiance);
+
+  const pool: string[] = [];
+  for (const im of A(secs.find((s) => s.type === "gallery")?.props.images)) if (S(im.src)) pool.push(S(im.src));
+  for (const d of dishesSrc) if (d.image) pool.push(d.image);
+  const showImg = S(secs.find((s) => s.type === "showcase")?.props.image);
+  if (showImg) pool.push(showImg);
+  const hero = secs.find((s) => s.type === "hero");
+  const heroImg = S(hero?.props.image);
+  const pick = (idx: number) => (pool.length ? pool[idx % pool.length] : heroImg);
+  const dishes = dishesSrc.map((d, idx) => ({ name: d.name, description: d.description, price: d.price, image: d.image || pick(idx), imageAlt: d.name }));
+
+  let id = "imenu";
+  while (home.sections.some((s) => s.id === id)) id += "x";
+  const sec: Section = { id, type: "immersivemenu", variant: "spin", props: { eyebrow: S(hero?.props.eyebrow), title: "La carte", subtitle: "Faites défiler : chaque plat prend le devant.", dishes, orderLabel: "Ajouter à la commande", note: "Commande de démonstration : aucun paiement n'est encaissé." } };
+  const keep = secs.filter((s) => s !== hero && s.type !== "menu" && s.type !== "showcase");
+  const sections = [hero, sec, ...keep].filter(Boolean) as Section[];
+  const withSec: SiteDoc = { ...doc, pages: doc.pages.map((p, j) => (j === i ? { ...p, sections } : p)) };
+  return applyCinematicTheme(withSec, ambiance);
+}
+
 export function generateLocalSite(input: GenerationInput): SiteDoc {
   const b = input.brief;
   const preset = findPreset(input.sector);
