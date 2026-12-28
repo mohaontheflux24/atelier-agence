@@ -215,6 +215,13 @@ export function applyRenovationJourney(doc: SiteDoc): SiteDoc {
   const hero = secs.find((s) => s.type === "hero");
   const sec: Section = { id, type: "journey", variant: "fade", props: { eyebrow: "Notre méthode", title: "Votre rénovation, étape par étape", intro: "Faites défiler : la maison se transforme sous vos yeux, de l'état initial à la remise des clés.", steps } };
   const keep = secs.filter((s) => s !== hero && s.type !== "product3d" && s.type !== "showcase");
+
+  // Ordre logique d'un site de rénovation : Bannière → Parcours → Services → À propos →
+  // Points forts → Avant/après → Réalisations → Témoignages → Zone → Contact → reste.
+  const ORDER = ["about", "services", "features", "stats", "compare", "gallery", "testimonials", "team", "hours", "zone", "pricing", "quote", "faq", "booking", "cta", "contact"];
+  const rank = (t: string) => { const k = ORDER.indexOf(t); return k === -1 ? ORDER.length : k; };
+  keep.sort((a, b) => rank(a.type) - rank(b.type));
+
   const sections = [hero, sec, ...keep].filter(Boolean) as Section[];
   return { ...doc, pages: doc.pages.map((p, j) => (j === i ? { ...p, sections } : p)) };
 }
