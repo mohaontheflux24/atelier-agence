@@ -35,10 +35,13 @@ class OpenAIImages implements ImageProvider {
   }
 
   async generate(prompt: string, opts: { size: ImageSize; n: number }) {
+    const body: Record<string, unknown> = { model: this.model, prompt, size: opts.size, n: Math.min(4, Math.max(1, opts.n)) };
+    // gpt-image-1 : qualité la plus élevée par défaut (réglable via OPENAI_IMAGE_QUALITY).
+    if (/^gpt-image/.test(this.model)) body.quality = process.env.OPENAI_IMAGE_QUALITY || "high";
     const res = await fetch("https://api.openai.com/v1/images/generations", {
       method: "POST",
       headers: { Authorization: `Bearer ${this.key}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ model: this.model, prompt, size: opts.size, n: Math.min(4, Math.max(1, opts.n)) }),
+      body: JSON.stringify(body),
     });
     return this.parse(res);
   }
@@ -48,6 +51,7 @@ class OpenAIImages implements ImageProvider {
     fd.append("model", this.model);
     fd.append("prompt", prompt);
     fd.append("size", opts.size);
+    if (/^gpt-image/.test(this.model)) fd.append("quality", process.env.OPENAI_IMAGE_QUALITY || "high");
     fd.append("image", new Blob([new Uint8Array(image.data)], { type: image.mime }), "source." + (image.mime.split("/")[1] || "png"));
     const res = await fetch("https://api.openai.com/v1/images/edits", { method: "POST", headers: { Authorization: `Bearer ${this.key}` }, body: fd });
     return this.parse(res);
