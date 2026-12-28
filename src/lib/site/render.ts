@@ -397,16 +397,21 @@ const immersivemenu: Renderer = (c, p, v) => {
   const floats = ["🌿", "🍅", "🧀", "🌶️", "🫒", "🌿"];
 
   if (v === "scene") {
-    const scenes = (dishes.length ? dishes : [{} as R]).map((d, i) => {
+    const list = dishes.length ? dishes : [{} as R];
+    const endColor = s(c.doc.theme.colors.bg) || "#0f0f11";
+    const scenes = list.map((d, i) => {
       const t = SCENE_PAL[i % SCENE_PAL.length];
+      const nextColor = i < list.length - 1 ? SCENE_PAL[(i + 1) % SCENE_PAL.length].pc : endColor;
       const img = c.img(d.image, d.imageAlt || d.name, "pscene-img", "Photo du plat (pizza détourée sur fond transparent de préférence)", "");
       const chips = arr<string>(d.tags).slice(0, 3).map((x) => `<span>${esc(x)}</span>`).join("");
+      const wave = `<svg class="pscene-wave" viewBox="0 0 1440 120" preserveAspectRatio="none" aria-hidden="true"><path fill="${esc(nextColor)}" d="M0,48 C240,112 480,8 720,40 C960,72 1200,120 1440,56 L1440,120 L0,120 Z"></path></svg>`;
       return `<section class="pscene" data-pscene data-i="${i}" style="--pc:${t.pc};--pa:${t.pa};--ptx:${t.ptx};--pwc:${t.pwc}">
 <div class="pscene-word" aria-hidden="true">${esc(bigWord(d.name))}</div>
 <div class="pscene-ix">${String(i + 1).padStart(2, "0")}${s(p.eyebrow) ? ` · ${esc(p.eyebrow)}` : ""}</div>
 <div class="pscene-pie">${img}</div>
 <div class="pscene-float" aria-hidden="true">${floats.map((f) => `<span>${f}</span>`).join("")}</div>
 <div class="pscene-info"><span class="pscene-cat">Spécialité n°${String(i + 1).padStart(2, "0")}</span><h3>${esc(d.name)}</h3>${s(d.description) ? `<p>${txt(d.description)}</p>` : ""}${chips ? `<div class="pscene-chips">${chips}</div>` : ""}<div class="pscene-row">${s(d.price) ? `<b class="pscene-price">${esc(d.price)}</b>` : ""}<button type="button" class="btn btn-primary imenu-add" data-name="${esc(d.name)}" data-price="${esc(d.price)}">${esc(label)}</button></div></div>
+${wave}
 </section>`;
     }).join("");
     return `<div class="pscenes" data-imenu${c.f("dishes")}>${scenes}</div>${ORDER_DRAWER}`;
@@ -706,6 +711,7 @@ figcaption{font-size:.88rem;color:var(--muted);margin-top:8px}.masonry{columns:3
 .pscene-price{font-family:var(--fh);font-size:1.5rem;font-weight:800}
 .pscene .imenu-add{background:var(--pa);color:#1a1205;border:0}
 .pscene-float{position:absolute;inset:0;z-index:2;pointer-events:none}
+.pscene-wave{position:absolute;left:0;bottom:-1px;width:100%;height:clamp(44px,7vw,110px);z-index:5;pointer-events:none;display:block}
 .pscene-float span{position:absolute;font-size:clamp(1.4rem,3vw,2.6rem);animation:pfloat 7s ease-in-out infinite;opacity:.92;filter:drop-shadow(0 6px 10px rgba(0,0,0,.3))}
 .pscene-float span:nth-child(1){left:8%;top:22%;animation-delay:0s}
 .pscene-float span:nth-child(2){right:12%;top:15%;animation-delay:.8s}

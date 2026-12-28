@@ -177,8 +177,17 @@ export function applyRestaurantImmersif(doc: SiteDoc, ambiance: CinematicAmbianc
   let id = "imenu";
   while (home.sections.some((s) => s.id === id)) id += "x";
   const sec: Section = { id, type: "immersivemenu", variant: "scene", props: { eyebrow: S(hero?.props.eyebrow), title: "La carte", subtitle: "Faites défiler : chaque plat prend le devant.", dishes, orderLabel: "Ajouter à la commande", note: "Commande de démonstration : aucun paiement n'est encaissé." } };
+
+  // Bandeau « note Google » (comme sur les sites de commerce), si pas déjà de chiffres clés.
+  let reviews: Section | null = null;
+  if (!secs.some((s) => s.type === "stats")) {
+    let rid = "avisgoogle";
+    while (home.sections.some((s) => s.id === rid)) rid += "x";
+    reviews = { id: rid, type: "stats", variant: "band", props: { eyebrow: "Ils nous font confiance", title: "", items: [{ value: "4,9/5", label: "Note Google ★★★★★" }, { value: "200+", label: "avis clients" }, { value: "100%", label: "clients satisfaits" }] } };
+  }
+
   const keep = secs.filter((s) => s !== hero && s.type !== "menu" && s.type !== "showcase");
-  const sections = [hero, sec, ...keep].filter(Boolean) as Section[];
+  const sections = [hero, sec, reviews, ...keep].filter(Boolean) as Section[];
   const withSec: SiteDoc = { ...doc, pages: doc.pages.map((p, j) => (j === i ? { ...p, sections } : p)) };
   return applyCinematicTheme(withSec, ambiance);
 }
