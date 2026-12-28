@@ -27,9 +27,18 @@ class OpenAIImages implements ImageProvider {
   constructor(private key: string, private model = process.env.OPENAI_IMAGE_MODEL || "gpt-image-1") {}
 
   private async parse(res: Response): Promise<GeneratedImage[]> {
-    const json = (await res.json().catch(() => null)) as { data?: { b64_json?: string; revised_prompt?: string }[]; error?: { message?: string } } | null;
+    const json = (await res.json().catch(() => null)) as { data?: { b64_json?: string; url?: string; revised_prompt?: string }[]; error?: { message?: string } } | null;
     if (!res.ok) throw new ImageGenError(`Fournisseur d'images : ${json?.error?.message ?? res.statusText} (${res.status})`, "API");
-    const out = (json?.data ?? []).filter((d) => d.b64_json).map((d) => ({ data: Buffer.from(d.b64_json!, "base64"), mime: "image/png", revisedPrompt: d.revised_prompt }));
+    const out: GeneratedImage[] = [];
+    for (const d of json?.data ?? []) {
+      if (d.b64_json) {
+        out.push({ data: Buffer.from(d.b64_json, "base64"), mime: "image/png", revisedPrompt: d.revised_prompt });
+      } else if (d.url) {
+        // DALL·E renvoie parfois une URL temporaire : on télécharge l'image côté serveur.
+        const r = await fetch(d.url);
+        if (r.ok) out.push({ data: Buffer.from(await r.arrayBuffer()), mime: r.headers.get("content-type") || "image/png", revisedPrompt: d.revised_prompt });
+      }
+    }
     if (!out.length) throw new ImageGenError("Le fournisseur n'a renvoyé aucune image.", "API");
     return out;
   }
@@ -44,7 +53,6 @@ class OpenAIImages implements ImageProvider {
       // DALL·E : une image à la fois, tailles fixes, sortie base64, qualité HD par défaut.
       body.size = this.model === "dall-e-3" ? this.dalle3Size(opts.size) : "1024x1024";
       body.n = 1;
-      body.response_format = "b64_json";
       body.quality = process.env.OPENAI_IMAGE_QUALITY_DALLE || "hd";
     } else {
       body.size = opts.size;
@@ -68,7 +76,6 @@ class OpenAIImages implements ImageProvider {
     fd.append("prompt", prompt);
     fd.append("size", model === "dall-e-2" ? "1024x1024" : opts.size);
     if (/^gpt-image/.test(model)) fd.append("quality", process.env.OPENAI_IMAGE_QUALITY || "high");
-    if (model === "dall-e-2") fd.append("response_format", "b64_json");
     fd.append("image", new Blob([new Uint8Array(image.data)], { type: image.mime }), "source." + (image.mime.split("/")[1] || "png"));
     const res = await fetch("https://api.openai.com/v1/images/edits", { method: "POST", headers: { Authorization: `Bearer ${this.key}` }, body: fd });
     return this.parse(res);
