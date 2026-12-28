@@ -34,10 +34,24 @@ class OpenAIImages implements ImageProvider {
     return out;
   }
 
+  private get isDalle() { return /^dall-e/.test(this.model); }
+  // DALL·E 3 n'accepte que ces tailles.
+  private dalle3Size(s: ImageSize) { return ({ "1536x1024": "1792x1024", "1024x1536": "1024x1792" } as Record<string, string>)[s] || "1024x1024"; }
+
   async generate(prompt: string, opts: { size: ImageSize; n: number }) {
-    const body: Record<string, unknown> = { model: this.model, prompt, size: opts.size, n: Math.min(4, Math.max(1, opts.n)) };
-    // gpt-image-1 : qualité la plus élevée par défaut (réglable via OPENAI_IMAGE_QUALITY).
-    if (/^gpt-image/.test(this.model)) body.quality = process.env.OPENAI_IMAGE_QUALITY || "high";
+    const body: Record<string, unknown> = { model: this.model, prompt };
+    if (this.isDalle) {
+      // DALL·E : une image à la fois, tailles fixes, sortie base64, qualité HD par défaut.
+      body.size = this.model === "dall-e-3" ? this.dalle3Size(opts.size) : "1024x1024";
+      body.n = 1;
+      body.response_format = "b64_json";
+      body.quality = process.env.OPENAI_IMAGE_QUALITY_DALLE || "hd";
+    } else {
+      body.size = opts.size;
+      body.n = Math.min(4, Math.max(1, opts.n));
+      // gpt-image-1 : qualité la plus élevée par défaut (réglable via OPENAI_IMAGE_QUALITY).
+      if (/^gpt-image/.test(this.model)) body.quality = process.env.OPENAI_IMAGE_QUALITY || "high";
+    }
     const res = await fetch("https://api.openai.com/v1/images/generations", {
       method: "POST",
       headers: { Authorization: `Bearer ${this.key}`, "Content-Type": "application/json" },
@@ -47,11 +61,14 @@ class OpenAIImages implements ImageProvider {
   }
 
   async edit(image: { data: Buffer; mime: string }, prompt: string, opts: { size: ImageSize }) {
+    // Seuls gpt-image-1 et dall-e-2 acceptent /images/edits ; on route DALL·E vers dall-e-2.
+    const model = this.isDalle ? "dall-e-2" : this.model;
     const fd = new FormData();
-    fd.append("model", this.model);
+    fd.append("model", model);
     fd.append("prompt", prompt);
-    fd.append("size", opts.size);
-    if (/^gpt-image/.test(this.model)) fd.append("quality", process.env.OPENAI_IMAGE_QUALITY || "high");
+    fd.append("size", model === "dall-e-2" ? "1024x1024" : opts.size);
+    if (/^gpt-image/.test(model)) fd.append("quality", process.env.OPENAI_IMAGE_QUALITY || "high");
+    if (model === "dall-e-2") fd.append("response_format", "b64_json");
     fd.append("image", new Blob([new Uint8Array(image.data)], { type: image.mime }), "source." + (image.mime.split("/")[1] || "png"));
     const res = await fetch("https://api.openai.com/v1/images/edits", { method: "POST", headers: { Authorization: `Bearer ${this.key}` }, body: fd });
     return this.parse(res);
