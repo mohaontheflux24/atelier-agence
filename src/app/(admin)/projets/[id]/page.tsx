@@ -24,7 +24,7 @@ import { createPreviewLink, revokePreviewLink } from "@/app/actions/preview";
 import { generateSite } from "@/app/actions/site";
 import { saveNotifyEmail, connectProjectTelegram, disconnectProjectTelegram, sendTestNotification } from "@/app/actions/notifications";
 import { emailConfigured, telegramBotReady } from "@/lib/notify";
-import { Bell, Film, UtensilsCrossed } from "lucide-react";
+import { Bell, Film, UtensilsCrossed, Hammer } from "lucide-react";
 import { PricingEditor } from "./pricing-editor";
 import type { IntakeQuestion } from "@/lib/intake/questions";
 
@@ -104,6 +104,7 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
                   <ActionButton size="md" action={generateSite.bind(null, p.id, "local")}>Générateur structuré (sans IA)</ActionButton>
                   <ActionButton size="md" action={generateSite.bind(null, p.id, "local", undefined, "3d-light", undefined)} successMessage="Site généré (3D interactif)"><Box className="h-4 w-4" />3D interactif</ActionButton>
                   <ActionButton size="md" action={generateSite.bind(null, p.id, "local", undefined, "restaurant", undefined)} successMessage="Site généré (restaurant immersif)"><UtensilsCrossed className="h-4 w-4" />Restaurant immersif</ActionButton>
+                  <ActionButton size="md" action={generateSite.bind(null, p.id, "local", undefined, "renovation", undefined)} successMessage="Site généré (rénovation immersive)"><Hammer className="h-4 w-4" />Rénovation immersive</ActionButton>
                   <LinkButton href={`/templates?project=${p.id}`}>Choisir un template</LinkButton>
                 </div>
               </Panel>
@@ -133,6 +134,7 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
                     <ActionButton size="sm" action={generateSite.bind(null, p.id, "local", undefined, "cinematic-light")} confirm={{ title: "Régénérer en cinématique clair ?", body: "Même rendu premium (hero plein écran, grands titres, zoom au défilement) mais en ambiance claire : fond crème lumineux, épuré et élégant. L'ancienne version reste dans l'historique.", confirmLabel: "Régénérer (clair)" }} successMessage="Site régénéré (cinématique clair)"><Film className="h-3.5 w-3.5" />Cinématique clair</ActionButton>
                     <ActionButton size="sm" action={generateSite.bind(null, p.id, "local", undefined, "3d-light", undefined)} confirm={{ title: "Régénérer en 3D interactif ?", body: "L'accueil s'ouvre sur un produit en 3D à personnaliser, avec points à toucher et demande de devis. Le modèle (canapé, montre ou flacon) suit le métier et se change dans l'éditeur. L'ancienne version reste dans l'historique.", confirmLabel: "Régénérer (3D)" }} successMessage="Site régénéré (3D interactif)"><Box className="h-3.5 w-3.5" />3D interactif</ActionButton>
                     <ActionButton size="sm" action={generateSite.bind(null, p.id, "local", undefined, "restaurant", undefined)} confirm={{ title: "Régénérer en restaurant immersif ?", body: "L'accueil présente un plat central qui tourne et change à chaque élément de la carte au défilement, avec bouton « Ajouter à la commande ». Thème sombre. Ajoutez de belles photos de plats pour un meilleur rendu. L'ancienne version reste dans l'historique.", confirmLabel: "Régénérer (restaurant)" }} successMessage="Site régénéré (restaurant immersif)"><UtensilsCrossed className="h-3.5 w-3.5" />Restaurant immersif</ActionButton>
+                    <ActionButton size="sm" action={generateSite.bind(null, p.id, "local", undefined, "renovation", undefined)} confirm={{ title: "Régénérer en rénovation immersive ?", body: "L'accueil présente un grand visuel qui se transforme au défilement (maison délabrée → chantier → rénovée), avec les étapes à droite. Les emplacements photo sont à remplir avec la génération d'images IA. Remplace la section produit 3D. L'ancienne version reste dans l'historique.", confirmLabel: "Régénérer (rénovation)" }} successMessage="Site régénéré (rénovation immersive)"><Hammer className="h-3.5 w-3.5" />Rénovation immersive</ActionButton>
                   </div>
                 </div>
               </Panel>

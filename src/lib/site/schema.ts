@@ -8,7 +8,7 @@ import { MODELS_3D, product3dDefaults } from "./product3d";
 
 export const SECTION_TYPES = [
   "hero", "about", "services", "pricing", "menu", "gallery", "showcase", "features", "stats", "testimonials",
-  "team", "hours", "contact", "cta", "faq", "booking", "quote", "zone", "compare", "image", "text", "custom", "product3d", "immersivemenu",
+  "team", "hours", "contact", "cta", "faq", "booking", "quote", "zone", "compare", "image", "text", "custom", "product3d", "immersivemenu", "journey",
 ] as const;
 export type SectionType = (typeof SECTION_TYPES)[number];
 
@@ -37,13 +37,14 @@ export const SECTION_VARIANTS: Record<SectionType, string[]> = {
   custom: ["default"],
   product3d: [...MODELS_3D],
   immersivemenu: ["spin", "scene"],
+  journey: ["fade"],
 };
 
 export const SECTION_LABELS: Record<SectionType, string> = {
   hero: "En-tête (hero)", about: "À propos", services: "Services", pricing: "Tarifs", menu: "Menu / carte",
   gallery: "Galerie", showcase: "Immersive (au défilement)", features: "Points forts", stats: "Chiffres clés", testimonials: "Avis clients", team: "Équipe",
   hours: "Horaires", contact: "Contact", cta: "Appel à l'action", faq: "FAQ", booking: "Réservation", compare: "Avant / Après (curseur)", image: "Grande image",
-  quote: "Demande de devis", zone: "Zone d'intervention", text: "Texte libre", custom: "HTML personnalisé", product3d: "Produit 3D interactif", immersivemenu: "Menu immersif (restaurant)",
+  quote: "Demande de devis", zone: "Zone d'intervention", text: "Texte libre", custom: "HTML personnalisé", product3d: "Produit 3D interactif", immersivemenu: "Menu immersif (restaurant)", journey: "Parcours immersif (étapes, avant/après)",
 };
 
 export const STYLES = ["editorial", "bold", "minimal", "luxury", "industrial", "warm", "fresh", "playful", "cinematic"] as const;
@@ -171,6 +172,7 @@ export function defaultSection(type: SectionType): Section {
     custom: { html: "<div style=\"padding:48px;text-align:center\">Bloc HTML</div>" },
     product3d: product3dDefaults("canape"),
     immersivemenu: { eyebrow: "", title: "La carte", subtitle: "", dishes: [], orderLabel: "Ajouter à la commande", note: "" },
+    journey: { eyebrow: "", title: "Notre méthode", intro: "", steps: [] },
   };
   return { id, type, variant: SECTION_VARIANTS[type][0], props: P[type] };
 }

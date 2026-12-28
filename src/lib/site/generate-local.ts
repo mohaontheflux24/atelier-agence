@@ -183,6 +183,42 @@ export function applyRestaurantImmersif(doc: SiteDoc, ambiance: CinematicAmbianc
   return applyCinematicTheme(withSec, ambiance);
 }
 
+/**
+ * Transforme un site (rénovation, bâtiment, transformation…) en « Parcours immersif » :
+ * un grand visuel collé à gauche qui change à chaque étape au défilement (avant → chantier →
+ * après), avec les étapes décrites à droite. Les images (slots) sont à remplir dans l'éditeur
+ * (génération IA), ou reprises de la galerie si disponibles.
+ */
+export function applyRenovationJourney(doc: SiteDoc): SiteDoc {
+  const A = (v: unknown): Record<string, unknown>[] => (Array.isArray(v) ? (v as Record<string, unknown>[]) : []);
+  const S = (v: unknown): string => (typeof v === "string" ? v : "");
+  const i = Math.max(0, doc.pages.findIndex((p) => p.slug === ""));
+  const home = doc.pages[i];
+  if (!home || home.sections.some((s) => s.type === "journey")) return doc;
+  const secs = home.sections;
+
+  const pool: string[] = [];
+  for (const im of A(secs.find((s) => s.type === "gallery")?.props.images)) if (S(im.src)) pool.push(S(im.src));
+
+  const stages: { title: string; text: string }[] = [
+    { title: "Avant — l'état des lieux", text: "On part de l'existant : une maison fatiguée, des espaces à repenser. On écoute votre projet et on chiffre tout clairement." },
+    { title: "Démolition & préparation", text: "On dépose, on sécurise et on prépare le chantier proprement, dans le respect des délais." },
+    { title: "Gros œuvre", text: "Murs, cloisons, ouvertures : la nouvelle structure prend forme et les volumes se dessinent." },
+    { title: "Second œuvre", text: "Électricité, plomberie, isolation : tout ce qui ne se voit pas mais qui change tout, aux normes." },
+    { title: "Finitions", text: "Carrelage, peinture, parquet, menuiseries sur-mesure : les détails qui subliment l'ensemble." },
+    { title: "Après — la remise des clés", text: "Un intérieur transformé, lumineux et prêt à vivre. Un seul interlocuteur, du début à la fin." },
+  ];
+  const steps = stages.map((st, idx) => ({ title: st.title, text: st.text, image: pool[idx] || "", imageAlt: st.title }));
+
+  let id = "parcours";
+  while (home.sections.some((s) => s.id === id)) id += "x";
+  const hero = secs.find((s) => s.type === "hero");
+  const sec: Section = { id, type: "journey", variant: "fade", props: { eyebrow: "Notre méthode", title: "Votre rénovation, étape par étape", intro: "Faites défiler : la maison se transforme sous vos yeux, de l'état initial à la remise des clés.", steps } };
+  const keep = secs.filter((s) => s !== hero && s.type !== "product3d" && s.type !== "showcase");
+  const sections = [hero, sec, ...keep].filter(Boolean) as Section[];
+  return { ...doc, pages: doc.pages.map((p, j) => (j === i ? { ...p, sections } : p)) };
+}
+
 export function generateLocalSite(input: GenerationInput): SiteDoc {
   const b = input.brief;
   const preset = findPreset(input.sector);

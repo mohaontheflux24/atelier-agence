@@ -422,7 +422,18 @@ const immersivemenu: Renderer = (c, p, v) => {
 ${ORDER_DRAWER}`;
 };
 
-const RENDERERS: Record<string, Renderer> = { hero, about, services, pricing, menu, gallery, showcase, features, stats, testimonials, team, hours, contact, cta, faq, booking, quote, zone, compare, image, text, custom, product3d, immersivemenu };
+const journey: Renderer = (c, p) => {
+  const steps = arr(p.steps);
+  const head = (s(p.title) || s(p.eyebrow) || s(p.intro)) ? `<div class="wrap jrny-head">${c.head(p)}</div>` : "";
+  const imgs = steps.length
+    ? steps.map((x, i) => c.img(x.image, x.imageAlt || x.title, `jrny-img${i === 0 ? " is-on" : ""}`, "Image de l'étape (ex. avant / pendant / après)", "")).join("")
+    : c.img("", "", "jrny-img is-on", "Image de l'étape", "");
+  const total = String(steps.length || 1).padStart(2, "0");
+  const cards = steps.map((x, i) => `<div class="jrny-step"${i === 0 ? ' data-active="1"' : ""} data-i="${i}"><div class="jrny-card"><span class="jrny-n">${String(i + 1).padStart(2, "0")}</span><h3>${esc(x.title)}</h3>${s(x.text) ? `<p>${txt(x.text)}</p>` : ""}</div></div>`).join("");
+  return `${head}<div class="wrap"><div class="jrny" data-journey><div class="jrny-visual"><div class="jrny-stage">${imgs}<div class="jrny-badge"><b class="jrny-badge-n">01</b><span class="jrny-badge-t">/ ${total}</span></div></div></div><div class="jrny-steps"${c.f("steps")}>${cards}</div></div></div>`;
+};
+
+const RENDERERS: Record<string, Renderer> = { hero, about, services, pricing, menu, gallery, showcase, features, stats, testimonials, team, hours, contact, cta, faq, booking, quote, zone, compare, image, text, custom, product3d, immersivemenu, journey };
 
 /** Luminance perçue d'une couleur hex (#rgb ou #rrggbb), entre 0 (noir) et 1 (blanc). */
 export function luminance(hex: string): number {
@@ -704,7 +715,27 @@ figcaption{font-size:.88rem;color:var(--muted);margin-top:8px}.masonry{columns:3
 .pscene-float span:nth-child(6){right:42%;bottom:11%;animation-delay:.4s}
 @keyframes pfloat{0%,100%{transform:translateY(0) rotate(0)}50%{transform:translateY(-22px) rotate(12deg)}}
 @media (max-width:700px){.pscene-info{right:16px;left:16px;bottom:9vh;text-align:center;max-width:none}.pscene-row,.pscene-chips{justify-content:center}.pscene-word{font-size:clamp(3.4rem,26vw,10rem)}.pscene-ix{left:16px;top:84px}}
-@media (prefers-reduced-motion:reduce){.pscene-img{animation:none}.pscene-pie{transition:none;opacity:1;transform:none}.pscene-float span{animation:none}}`;
+@media (prefers-reduced-motion:reduce){.pscene-img{animation:none}.pscene-pie{transition:none;opacity:1;transform:none}.pscene-float span{animation:none}}
+.jrny-head{margin-bottom:clamp(16px,3vw,40px)}
+.jrny{display:grid;grid-template-columns:1fr 1fr;gap:clamp(24px,5vw,80px);align-items:start}
+.jrny-visual{position:relative;height:100%}
+.jrny-stage{position:sticky;top:10vh;height:78vh;border-radius:var(--r);overflow:hidden;background:var(--surface);box-shadow:0 30px 70px -30px rgba(0,0,0,.45)}
+.jrny-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transform:scale(1.04);transition:opacity .7s ease,transform 1.2s ease;will-change:opacity}
+.jrny-img.is-on{opacity:1;transform:scale(1)}
+.jrny-img.ph{opacity:1}
+.jrny-badge{position:absolute;left:18px;bottom:18px;z-index:2;display:flex;align-items:baseline;gap:6px;background:color-mix(in srgb,var(--bg) 78%,transparent);border:1px solid var(--border);border-radius:999px;padding:7px 14px;font-family:var(--fh)}
+.jrny-badge-n{font-size:1.1rem;color:var(--text)}
+.jrny-badge-t{font-size:.85rem;color:var(--muted)}
+.jrny-steps{display:flex;flex-direction:column}
+.jrny-step{min-height:74vh;display:flex;align-items:center}.jrny-step:last-child{min-height:58vh}
+.jrny-card{transition:opacity .45s ease,transform .45s ease;opacity:.32;transform:translateY(10px)}
+.jrny-step[data-active] .jrny-card{opacity:1;transform:none}
+.jrny-n{font-family:var(--fh);font-weight:700;color:var(--accent);font-size:.85rem;letter-spacing:.14em;display:block;margin-bottom:.6rem}
+.jrny-card h3{font-size:clamp(1.5rem,2.8vw,2.4rem);margin:0 0 .35em;line-height:1.05}
+.jrny-card p{color:var(--muted);font-size:1.06rem;max-width:44ch;margin:0}
+@media (max-width:980px) and (min-width:701px){.jrny{gap:clamp(20px,3vw,40px)}.jrny-stage{top:9vh;height:72vh}}
+@media (max-width:700px){.jrny{display:block}.jrny-visual{position:sticky;top:0;height:52vh;z-index:0}.jrny-stage{position:relative;top:0;height:52vh;border-radius:0}.jrny-steps{position:relative;z-index:2;margin-top:-52vh}.jrny-step{min-height:86vh;padding:0 16px}.jrny-step:last-child{min-height:86vh}.jrny-card{opacity:.32;background:color-mix(in srgb,var(--bg) 92%,transparent);border:1px solid var(--border);border-radius:16px;padding:16px 18px;box-shadow:0 14px 36px -14px rgba(0,0,0,.35)}.jrny-step[data-active] .jrny-card{opacity:1}}
+@media (prefers-reduced-motion:reduce){.jrny-img{transition:opacity .2s linear;transform:none}.jrny-card{opacity:1;transform:none}}`;
 
 const STYLE_CSS: Record<string, string> = {
   editorial: `:root{--hw:500;--hls:-0.025em}h1{font-weight:400}.eyebrow{color:var(--muted)}.sec+.sec:not([class*=tone-]){border-top:1px solid var(--border)}.card{background:transparent}.site-h{background:var(--bg)}`,
@@ -748,7 +779,7 @@ function sym(x){var m=(x||'').match(/[\u20ac$\u00a3]/);return m?m[0]:'\u20ac'}
 function money(n){return n.toFixed(2).replace('.',',')+' '+cur}
 function draw(){if(!drawer)return;var list=drawer.querySelector('.imenu-order-list'),tot=drawer.querySelector('.imenu-total'),done=drawer.querySelector('.imenu-done'),keys=Object.keys(order);if(!keys.length){drawer.hidden=true;return}drawer.hidden=false;if(done){done.hidden=true}var sum=0;list.innerHTML=keys.map(function(k){var o=order[k];sum+=o.p*o.q;return '<li><span>'+(o.q>1?o.q+'\u00d7 ':'')+k+'</span><b>'+money(o.p*o.q)+'</b></li>'}).join('');tot.textContent=money(sum)}
 mn.querySelectorAll('.imenu-add').forEach(function(b){b.addEventListener('click',function(){var n=b.getAttribute('data-name')||'Plat',p=b.getAttribute('data-price');cur=sym(p);if(!order[n]){order[n]={p:num(p),q:0}}order[n].q++;draw()})});
-if(drawer){var cf=drawer.querySelector('.imenu-confirm');if(cf){cf.addEventListener('click',function(){if(!Object.keys(order).length)return;order={};var list=drawer.querySelector('.imenu-order-list'),tot=drawer.querySelector('.imenu-total'),done=drawer.querySelector('.imenu-done');list.innerHTML='';tot.textContent='';if(done){done.hidden=false}})}}});
+if(drawer){var cf=drawer.querySelector('.imenu-confirm');if(cf){cf.addEventListener('click',function(){if(!Object.keys(order).length)return;order={};var list=drawer.querySelector('.imenu-order-list'),tot=drawer.querySelector('.imenu-total'),done=drawer.querySelector('.imenu-done');list.innerHTML='';tot.textContent='';if(done){done.hidden=false}})}}});d.querySelectorAll('[data-journey]').forEach(function(jy){var imgs=[].slice.call(jy.querySelectorAll('.jrny-img')),steps=[].slice.call(jy.querySelectorAll('.jrny-step')),bn=jy.querySelector('.jrny-badge-n');function go(i){steps.forEach(function(st,j){if(j===i){st.setAttribute('data-active','1')}else{st.removeAttribute('data-active')}});imgs.forEach(function(im,j){im.classList.toggle('is-on',j===i)});if(bn){bn.textContent=('0'+(i+1)).slice(-2)}}if('IntersectionObserver' in window&&steps.length){var jo=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){var i=steps.indexOf(e.target);if(i>-1){go(i)}}})},{rootMargin:'-45% 0px -45% 0px',threshold:0});steps.forEach(function(st){jo.observe(st)})}go(0);});
 d.querySelectorAll('form[data-form]').forEach(function(f){if(f.method.toLowerCase()!=='post')return;f.addEventListener('submit',function(e){e.preventDefault();var m=f.querySelector('.form-msg'),btn=f.querySelector('button[type=submit]');btn.disabled=true;var data={};new FormData(f).forEach(function(v,k){data[k]=v});fetch(f.action,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}).then(function(r){if(!r.ok)throw 0;f.reset();m.textContent='Merci ! Votre demande a bien été envoyée. Nous vous recontactons rapidement.';m.hidden=false}).catch(function(){m.textContent="L'envoi a échoué. Vous pouvez nous appeler directement.";m.hidden=false}).finally(function(){btn.disabled=false})})})})();`;
 
 const EDITOR_CSS = `[data-section-id]{outline:2px solid transparent;outline-offset:-2px;transition:outline-color .15s;cursor:pointer}[data-section-id]:hover{outline-color:rgba(59,130,246,.55)}[data-section-id].is-selected{outline-color:#2563eb}[data-section-id][data-hidden]{opacity:.35}

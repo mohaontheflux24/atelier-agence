@@ -8,7 +8,7 @@ import { logActivity } from "@/lib/activity";
 import { parseBrief } from "@/lib/brief";
 import { asArray } from "@/lib/utils";
 import { fileUrl, readStored, saveBuffer } from "@/lib/storage";
-import { generateLocalSite, colorizeDoc, applyCinematicTheme, applyRestaurantImmersif, type GenerationInput, type CinematicAmbiance } from "@/lib/site/generate-local";
+import { generateLocalSite, colorizeDoc, applyCinematicTheme, applyRestaurantImmersif, applyRenovationJourney, type GenerationInput, type CinematicAmbiance } from "@/lib/site/generate-local";
 import { findPreset } from "@/lib/site/presets";
 import { ensureLegalPages } from "@/lib/site/legal";
 import { safeParseSiteDoc, type SiteDoc } from "@/lib/site/schema";
@@ -53,7 +53,7 @@ async function saveDoc(projectId: string, doc: SiteDoc, label: string, source: s
   return site;
 }
 
-export async function generateSite(projectId: string, mode: "ai" | "local" | "template", templateId?: string, style: "classic" | "immersive" | "cinematic" | "cinematic-light" | "3d" | "3d-light" | "restaurant" = "classic", model3d?: Model3d): Promise<ActionResult> {
+export async function generateSite(projectId: string, mode: "ai" | "local" | "template", templateId?: string, style: "classic" | "immersive" | "cinematic" | "cinematic-light" | "3d" | "3d-light" | "restaurant" | "renovation" = "classic", model3d?: Model3d): Promise<ActionResult> {
   return run(async () => {
     await assertAdmin();
     let base: SiteDoc | null = null;
@@ -66,6 +66,7 @@ export async function generateSite(projectId: string, mode: "ai" | "local" | "te
     }
     const is3d = style === "3d" || style === "3d-light";
     const restaurant = style === "restaurant";
+    const renovation = style === "renovation";
     const cinematic = is3d || style === "cinematic" || style === "cinematic-light";
     const ambiance: CinematicAmbiance = style === "cinematic-light" || style === "3d-light" ? "light" : "dark";
     const input = await generationInput(projectId, base, style === "immersive" || cinematic, cinematic, ambiance);
@@ -94,6 +95,7 @@ export async function generateSite(projectId: string, mode: "ai" | "local" | "te
     if (cinematic && !base) doc = applyCinematicTheme(doc, ambiance);
     if (is3d) doc = applyProduct3d(doc, isModel3d(model3d) ? model3d : modelForSector(input.sector));
     if (restaurant && !base) doc = applyRestaurantImmersif(doc);
+    if (renovation && !base) doc = applyRenovationJourney(doc);
     if (!base) {
       const settings = await db.settings.findUnique({ where: { id: "default" } });
       doc = ensureLegalPages(doc, input.brief, {
