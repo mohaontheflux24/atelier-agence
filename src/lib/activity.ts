@@ -4,7 +4,7 @@ export type ActivityType =
   | "CLIENT_CREATED" | "CLIENT_UPDATED" | "PROJECT_CREATED" | "PROJECT_STATUS" | "QUOTE_CREATED" | "QUOTE_STATUS"
   | "SITE_GENERATED" | "SITE_EDITED" | "SITE_PUBLISHED" | "DEPLOY_FAILED" | "PAYMENT_RECORDED" | "PROJECT_DONE"
   | "INTAKE_SENT" | "INTAKE_SUBMITTED" | "REVISION_REQUESTED" | "REVISION_DONE" | "SITE_APPROVED" | "NFC_UPDATED"
-  | "FORM_SUBMISSION";
+  | "FORM_SUBMISSION" | "STOCK_SHOP_CREATED";
 
 export async function logActivity(type: ActivityType, message: string, refs: { clientId?: string | null; projectId?: string | null; meta?: object } = {}) {
   try {

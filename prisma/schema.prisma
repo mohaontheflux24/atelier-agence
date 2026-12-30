@@ -74,6 +74,7 @@ model Client {
   payments      Payment[]
   invoices      Invoice[]
   assets        Asset[]
+  stockShops    StockShop[]
 }
 
 model Activity {
@@ -508,4 +509,82 @@ model StoredBlob {
   data      Bytes
   size      Int      @default(0)
   createdAt DateTime @default(now())
+}
+
+// ─── Stock magasin : outil d'inventaire confié à un client (lien + code PIN, sans accès à l'agence) ───
+
+model StockShop {
+  id           String          @id @default(cuid())
+  clientId     String?
+  name         String
+  token        String          @unique // lien d'accès /s/<token>
+  pinHash      String
+  active       Boolean         @default(true)
+  failedLogins Int             @default(0)
+  lockedUntil  DateTime?
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+  client       Client?         @relation(fields: [clientId], references: [id], onDelete: SetNull)
+  items        StockItem[]
+  movements    StockMovement[]
+  orders       StockOrder[]
+}
+
+model StockItem {
+  id          String          @id @default(cuid())
+  shopId      String
+  barcode     String          @default("") // EAN / code-barres scanné
+  reference   String          @default("") // référence fabricant / OEM
+  name        String
+  brand       String          @default("")
+  category    String          @default("")
+  location    String          @default("") // emplacement dans le magasin (rayon, étagère)
+  quantity    Int             @default(0)
+  minQuantity Int             @default(0) // seuil d'alerte « à recommander »
+  price       Int             @default(0) // prix de vente en centimes
+  supplier    String          @default("")
+  notes       String          @default("")
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+  shop        StockShop       @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  movements   StockMovement[]
+  orders      StockOrder[]
+
+  @@index([shopId, barcode])
+  @@index([shopId, reference])
+}
+
+model StockMovement {
+  id        String    @id @default(cuid())
+  shopId    String
+  itemId    String
+  kind      String // IN | OUT | ADJUST
+  delta     Int // variation signée (+ entrée, - sortie)
+  balance   Int // quantité après le mouvement
+  note      String    @default("")
+  createdAt DateTime  @default(now())
+  shop      StockShop @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  item      StockItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+
+  @@index([shopId, createdAt])
+}
+
+/// Pièce demandée par un client et absente du stock : à commander chez le fournisseur.
+model StockOrder {
+  id        String     @id @default(cuid())
+  shopId    String
+  itemId    String?
+  reference String     @default("")
+  name      String
+  quantity  Int        @default(1)
+  customer  String     @default("")
+  phone     String     @default("")
+  status    String     @default("TODO") // TODO (à commander) | ORDERED (commandée) | RECEIVED (reçue) | DONE (remise au client) | CANCELED
+  notes     String     @default("")
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+  shop      StockShop  @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  item      StockItem? @relation(fields: [itemId], references: [id], onDelete: SetNull)
+
+  @@index([shopId, status])
 }
