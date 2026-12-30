@@ -16,7 +16,7 @@ export default async function ShopStockPage({ params }: { params: Promise<{ toke
   const { token } = await params;
   const shop = await shopByToken(token);
   if (!shop) notFound();
-  if (!(await shopSessionFor(shop.id))) return <PinLogin token={token} shopName={shop.name} />;
+  if (!(await shopSessionFor(shop))) return <PinLogin token={token} shopName={shop.name} />;
   const data = await loadShopData(token);
   return <ShopApp token={token} shopName={shop.name} initial={data} />;
 }

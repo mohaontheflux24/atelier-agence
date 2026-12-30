@@ -18,7 +18,7 @@ export function PinLogin({ token, shopName }: { token: string; shopName: string 
         <input autoFocus value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 8))} inputMode="numeric" autoComplete="one-time-code" type="password" aria-label="Code du magasin" placeholder="••••" className="field mt-5 h-14 text-center text-[26px] tracking-[0.5em]" />
         {error && <p className="mt-2 text-[13.5px] text-danger">{error}</p>}
         <button disabled={pending || pin.length < 4} className="mt-4 inline-flex h-12 w-full items-center justify-center gap-2 rounded-[10px] bg-ink text-[15px] font-medium text-white disabled:opacity-50">{pending && <Loader2 className="h-4 w-4 animate-spin" />}Entrer</button>
-        <p className="mt-4 text-[12px] text-faint">Cet ordinateur reste connecté 30 jours.</p>
+        <p className="mt-4 text-[12px] text-faint">Cet ordinateur reste connecté : le code n'est demandé qu'une fois.</p>
       </form>
     </main>
   );

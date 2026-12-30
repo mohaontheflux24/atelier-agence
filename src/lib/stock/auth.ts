@@ -13,15 +13,16 @@ export async function shopByToken(token: string) {
 }
 
 /** Le visiteur est-il connecté à CE magasin ? */
-export async function shopSessionFor(shopId: string): Promise<boolean> {
+export async function shopSessionFor(shop: { id: string; sessionVersion: number }): Promise<boolean> {
   const jar = await cookies();
-  return (await verifyShopSession(jar.get(SHOP_COOKIE)?.value)) === shopId;
+  const s = await verifyShopSession(jar.get(SHOP_COOKIE)?.value);
+  return !!s && s.shopId === shop.id && s.version === shop.sessionVersion;
 }
 
 /** À appeler en tête de chaque action du magasin. */
 export async function requireShop(token: string) {
   const shop = await shopByToken(token);
   if (!shop) throw new ShopAuthError("Lien de stock invalide ou désactivé.");
-  if (!(await shopSessionFor(shop.id))) throw new ShopAuthError("Session expirée : entrez à nouveau le code du magasin.");
+  if (!(await shopSessionFor(shop))) throw new ShopAuthError("Session expirée : entrez à nouveau le code du magasin.");
   return shop;
 }

@@ -43,8 +43,8 @@ describe("stock : recherche", () => {
 describe("stock : sécurité des sessions", () => {
   it("une session magasin ne vaut jamais une session admin (et inversement)", async () => {
     process.env.AUTH_SECRET = "x".repeat(40);
-    const shop = await signShopSession("shop_1");
-    expect(await verifyShopSession(shop)).toBe("shop_1");
+    const shop = await signShopSession("shop_1", 3);
+    expect(await verifyShopSession(shop)).toEqual({ shopId: "shop_1", version: 3 });
     expect(await verifySession(shop)).toBeNull();
     const admin = await signSession({ sub: "u1", email: "a@b.c", name: "A" });
     expect(await verifyShopSession(admin)).toBeNull();

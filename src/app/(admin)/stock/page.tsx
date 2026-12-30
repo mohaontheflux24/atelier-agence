@@ -29,7 +29,7 @@ export default async function StockShopsPage() {
               <Panel key={s.id} title={<span className="flex items-center gap-2">{s.name}<Badge tone={s.active ? "success" : "neutral"}>{s.active ? "Actif" : "Désactivé"}</Badge></span>} description={`${s.client ? `${s.client.company} · ` : ""}${s._count.items} pièce${s._count.items > 1 ? "s" : ""} · ${s._count.movements} mouvement${s._count.movements > 1 ? "s" : ""} · créé le ${fmtDate(s.createdAt)}`}
                 actions={<a href={link} target="_blank" rel="noreferrer" className={buttonClass("secondary", "sm")}><ExternalLink className="h-3.5 w-3.5" />Ouvrir</a>}>
                 <div className="space-y-4">
-                  <Field label="Lien à ouvrir sur l'ordinateur du magasin" hint="Ajoutez-le aux favoris du navigateur. Le code est demandé à la première ouverture, puis l'ordinateur reste connecté 30 jours."><CopyField value={link} /></Field>
+                  <Field label="Lien à ouvrir sur l'ordinateur du magasin" hint="Ajoutez-le aux favoris du navigateur. Le code est demandé à la première ouverture, puis l'ordinateur reste connecté 10 ans (chaque visite prolonge la connexion). Changer le code déconnecte tous les appareils."><CopyField value={link} /></Field>
                   <div className="flex flex-wrap items-end gap-2">
                     <ActionForm action={resetStockPin} resetOnSuccess className="flex items-end gap-2">
                       <input type="hidden" name="id" value={s.id} />

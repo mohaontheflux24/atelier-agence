@@ -5,7 +5,7 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { run, type ActionResult } from "@/lib/action";
 import { requireShop, shopByToken } from "@/lib/stock/auth";
-import { SHOP_COOKIE, SHOP_MAX_AGE, signShopSession } from "@/lib/stock/session";
+import { SHOP_COOKIE, SHOP_COOKIE_MAX_AGE, signShopSession } from "@/lib/stock/session";
 import { normCode, parseTable, rowsFromTable } from "@/lib/stock/core";
 
 /* ───────── Types renvoyés à l'écran du magasin ───────── */
@@ -61,7 +61,7 @@ export async function loginShop(token: string, pin: string): Promise<ActionResul
     }
     await db.stockShop.update({ where: { id: shop.id }, data: { failedLogins: 0, lockedUntil: null } });
     const jar = await cookies();
-    jar.set(SHOP_COOKIE, await signShopSession(shop.id), { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/s", maxAge: SHOP_MAX_AGE });
+    jar.set(SHOP_COOKIE, await signShopSession(shop.id, shop.sessionVersion), { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/s", maxAge: SHOP_COOKIE_MAX_AGE });
     return { ok: true, message: "" };
   });
 }

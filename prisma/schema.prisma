@@ -519,6 +519,7 @@ model StockShop {
   name         String
   token        String          @unique // lien d'accès /s/<token>
   pinHash      String
+  sessionVersion Int           @default(1) // +1 quand le code change : déconnecte tous les appareils
   active       Boolean         @default(true)
   failedLogins Int             @default(0)
   lockedUntil  DateTime?

@@ -33,9 +33,9 @@ export async function resetStockPin(form: FormData): Promise<ActionResult> {
     const f = fd(form);
     const pin = f.s("pin");
     if (!PIN_RE.test(pin)) return { ok: false, message: "Le code doit faire 4 à 8 chiffres" };
-    await db.stockShop.update({ where: { id: f.s("id") }, data: { pinHash: await bcrypt.hash(pin, 10), failedLogins: 0, lockedUntil: null } });
+    await db.stockShop.update({ where: { id: f.s("id") }, data: { pinHash: await bcrypt.hash(pin, 10), failedLogins: 0, lockedUntil: null, sessionVersion: { increment: 1 } } });
     revalidatePath("/stock");
-    return { ok: true, message: "Nouveau code enregistré" };
+    return { ok: true, message: "Nouveau code enregistré : tous les appareils devront le saisir" };
   });
 }
 
